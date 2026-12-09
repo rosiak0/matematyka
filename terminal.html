@@ -1,0 +1,2187 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FABRYKA_DZIALAN.EXE — Terminal Matematyczny</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="js/store.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        heading: ['"JetBrains Mono"', 'monospace'],
+                        sans: ['"JetBrains Mono"', 'monospace'],
+                        mono: ['"JetBrains Mono"', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        :root {
+            --term-bg: #070908;
+            --term-panel: #0c100d;
+            --term-border: #1e3326;
+            --term-green: #4ade80;
+            --term-green-dim: #22c55e;
+            --term-amber: #fbbf24;
+            --term-muted: #7f9486;
+        }
+        body {
+            background-color: var(--term-bg);
+            color: #d7e6dc;
+            font-family: 'JetBrains Mono', monospace;
+            overflow-x: hidden;
+            background-image: linear-gradient(rgba(74, 222, 128, 0.025) 1px, transparent 1px);
+            background-size: 100% 3px;
+        }
+        input[type="range"] {
+            accent-color: #4ade80;
+        }
+        @keyframes blinkCursor {
+            0%, 49% { opacity: 1; }
+            50%, 100% { opacity: 0; }
+        }
+        .cursor-blink {
+            animation: blinkCursor 1s infinite;
+        }
+        @keyframes popIn {
+            0% { transform: translateY(3px); opacity: 0; }
+            100% { transform: translateY(0); opacity: 1; }
+        }
+        .pop-in {
+            animation: popIn 0.16s ease-out forwards;
+        }
+        @keyframes confettiFall {
+            0% { transform: translateY(-16px); opacity: 1; }
+            100% { transform: translateY(100vh); opacity: 0; }
+        }
+        .confetti-piece {
+            position: fixed;
+            top: -16px;
+            z-index: 9999;
+            pointer-events: none;
+            font-family: 'JetBrains Mono', monospace;
+            font-weight: 800;
+            animation: confettiFall 2s linear forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col selection:bg-emerald-400 selection:text-black">
+
+    <!-- Górny pasek terminala -->
+    <header class="sticky top-0 z-30 bg-[#070908]/95 backdrop-blur border-b border-[#1e3326] px-3 py-3">
+        <div class="max-w-5xl mx-auto flex flex-col gap-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                    <a href="index.html#/home" class="px-2.5 py-1 rounded border border-[#2a4735] bg-[#101712] hover:border-emerald-400 text-emerald-300 text-xs font-bold transition">[&lt;- MENU]</a>
+                    <span id="profileBadge" class="hidden px-2.5 py-1 rounded border border-amber-400/50 bg-[#14120a] text-amber-300 text-xs font-bold"></span>
+                    <h1 class="font-bold text-base sm:text-lg text-emerald-300 tracking-tight">
+                        FABRYKA_DZIALAN<span class="cursor-blink text-emerald-400">_</span>
+                    </h1>
+                </div>
+
+                <!-- Wybór działania i zakresu liczb -->
+                <div class="flex items-center gap-2 flex-wrap">
+                    <label for="categorySelect" class="text-xs font-bold uppercase tracking-wider text-[#7f9486]">
+                        [MODUŁ]:
+                    </label>
+                    <select id="categorySelect" onchange="switchCategory(this.value)" class="px-2.5 py-1 rounded bg-[#0c100d] border border-[#2a4735] text-xs sm:text-sm font-bold text-emerald-300 focus:border-emerald-400 outline-none">
+                        <option value="add">+ DODAWANIE (do 20)</option>
+                        <option value="addBig">+ DODAWANIE (do 100)</option>
+                        <option value="sub">- ODEJMOWANIE (do 20)</option>
+                        <option value="subBig">- ODEJMOWANIE (do 100)</option>
+                        <option value="mult">· MNOŻENIE (tabliczka do 100)</option>
+                        <option value="multBig">· MNOŻENIE (do 25 · 10)</option>
+                        <option value="div">: DZIELENIE (tabliczka do 100)</option>
+                        <option value="divBig">: DZIELENIE (do 15 · 15)</option>
+                        <option value="order">() KOLEJNOŚĆ_DZIAŁAŃ</option>
+                    </select>
+                </div>
+            </div>
+
+            <!-- Grupy narzędzi: 1. Poziomy, 2. Przełączniki, 3. Akcje -->
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#1e3326]">
+                <!-- Grupa 1: Poziomy trudności -->
+                <div class="flex items-center gap-1 bg-[#0c100d] p-1 rounded border border-[#1e3326]">
+                    <span class="text-[11px] text-[#7f9486] px-1.5">POZIOM:</span>
+                    <button type="button" id="lvlBtn1" onclick="setDifficultyLevel(1)" class="px-2 py-0.5 rounded text-xs font-bold transition">01</button>
+                    <button type="button" id="lvlBtn2" onclick="setDifficultyLevel(2)" class="px-2 py-0.5 rounded text-xs font-bold transition">02</button>
+                    <button type="button" id="lvlBtn3" onclick="setDifficultyLevel(3)" class="px-2 py-0.5 rounded text-xs font-bold transition">03</button>
+                </div>
+
+                <!-- Grupa 2: Przełączniki (Podpowiedzi, Koszyki, Suwaki) -->
+                <div class="flex flex-wrap items-center gap-1.5 bg-[#0c100d] p-1 rounded border border-[#1e3326]">
+                    <button type="button" id="toggleHintsBtn" onclick="toggleHintsVisibility()" class="px-2.5 py-0.5 rounded text-xs font-bold transition"></button>
+                    <button type="button" id="toggleBasketsBtn" onclick="toggleBasketsVisibility()" class="px-2.5 py-0.5 rounded text-xs font-bold transition"></button>
+                    <button type="button" id="toggleSlidersBtn" onclick="toggleSlidersVisibility()" class="px-2.5 py-0.5 rounded text-xs font-bold transition"></button>
+                </div>
+
+                <!-- Grupa 3: Pozostałe akcje -->
+                <div class="flex flex-wrap items-center gap-1.5 bg-[#0c100d] p-1 rounded border border-[#1e3326]">
+                    <button type="button" id="flipValuesBtn" onclick="flipCurrentTabValues()" class="px-2.5 py-0.5 rounded border border-[#2a4735] bg-[#101712] hover:border-emerald-400 text-emerald-300 text-xs font-bold transition">
+                        [ZAMIEŃ A&lt;-&gt;B]
+                    </button>
+                    <button type="button" id="challengeTopBtn" onclick="toggleCurrentTabChallenge()" class="px-2.5 py-0.5 rounded border border-amber-400/50 bg-[#14120a] hover:border-amber-300 text-amber-300 text-xs font-bold transition">
+                        [WYZWANIE: WYŁ.]
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Główna przestrzeń robocza -->
+    <main class="flex-1 max-w-5xl w-full mx-auto px-3 sm:px-6 py-5 space-y-4">
+
+        <!-- SEKCJA DODAWANIA -->
+        <section id="tabAdd" class="space-y-4">
+            <div class="bg-[#0c100d] border border-[#1e3326] rounded p-4 sm:p-6 space-y-4">
+                <div class="font-extrabold text-3xl sm:text-5xl text-emerald-300 flex flex-wrap items-center gap-2 sm:gap-3">
+                    <span class="text-[#7f9486] text-xl sm:text-2xl">&gt;</span>
+                    <span id="eqAddA" class="text-emerald-300">6</span>
+                    <span class="text-amber-300">+</span>
+                    <span id="eqAddB" class="text-emerald-300">5</span>
+                    <span class="text-[#7f9486]">=</span>
+                    <span id="eqAddResult" class="text-amber-300 bg-[#070908] border border-emerald-500/50 px-3 py-0.5 rounded">?</span>
+                </div>
+
+                <!-- Ręczne wpisywanie wyniku -->
+                <div id="addManualInputRow" class="flex flex-wrap items-center gap-2">
+                    <label for="addStudentInput" class="text-xs sm:text-sm font-bold text-[#7f9486]">
+                        WYNIK&gt;
+                    </label>
+                    <input id="addStudentInput" type="number" inputmode="numeric" placeholder="_" onkeydown="if(event.key==='Enter') checkAddStudentAnswer()" class="w-24 px-3 py-1 rounded bg-[#070908] border border-[#2a4735] focus:border-emerald-400 outline-none text-center font-bold text-lg text-emerald-300">
+                    <button type="button" onclick="checkAddStudentAnswer()" class="px-3.5 py-1.5 rounded bg-emerald-400 hover:bg-emerald-300 text-black font-extrabold text-xs sm:text-sm transition">
+                        [SPRAWDŹ]
+                    </button>
+                    <button type="button" onclick="randomizeCurrentTab()" class="px-3 py-1.5 rounded bg-[#070908] hover:border-emerald-400 border border-[#2a4735] text-emerald-300 font-bold text-xs sm:text-sm transition">
+                        [NASTĘPNE -&gt;]
+                    </button>
+                    <span id="addStudentFeedback" class="text-xs sm:text-sm font-bold text-emerald-300"></span>
+                </div>
+
+                <!-- Kafelki wyboru w trybie wyzwania -->
+                <div id="addChallengeChoicesRow" class="hidden pt-1 space-y-2 max-w-lg">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-300">[TRYB_WYZWANIA] WYBIERZ POPRAWNY WYNIK:</span>
+                        <button type="button" onclick="generateAddQuizQuestion()" class="text-xs font-bold text-emerald-400 hover:underline">[NASTĘPNE -&gt;]</button>
+                    </div>
+                    <div id="addQuizOptions" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+                    <p id="addQuizFeedback" class="text-xs sm:text-sm font-bold text-emerald-300"></p>
+                </div>
+
+                <!-- Suwaki (sterowane przełącznikiem u góry) -->
+                <div data-sliders-section class="hidden grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#1e3326]">
+                    <div class="bg-[#070908] p-3 rounded border border-[#1e3326]">
+                        <div class="flex justify-between font-bold text-xs text-emerald-400 mb-1">
+                            <span>SKŁADNIK_A</span>
+                            <span id="displayAddA">6</span>
+                        </div>
+                        <input id="sliderAddA" type="range" min="1" max="15" value="6" oninput="onAddSliderChange()" class="w-full cursor-pointer">
+                    </div>
+                    <div class="bg-[#070908] p-3 rounded border border-[#1e3326]">
+                        <div class="flex justify-between font-bold text-xs text-amber-300 mb-1">
+                            <span>SKŁADNIK_B</span>
+                            <span id="displayAddB">5</span>
+                        </div>
+                        <input id="sliderAddB" type="range" min="1" max="15" value="5" oninput="onAddSliderChange()" class="w-full cursor-pointer">
+                    </div>
+                </div>
+
+                <!-- Koszyki / wizualizacja bloków -->
+                <div data-baskets-section class="hidden space-y-2 pt-2 border-t border-[#1e3326]">
+                    <div id="addVerbalText" class="text-xs font-bold text-[#7f9486]"></div>
+                    <div id="addVisualStage" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+                </div>
+
+                <!-- Podpowiedź -->
+                <div data-hint-section class="bg-[#070908] border border-[#1e3326] rounded p-3.5 text-xs sm:text-sm text-[#b8cbbd] space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div id="addHintTitle" class="font-bold text-amber-300">[WSKAZÓWKA]:</div>
+                        <button type="button" onclick="cycleAddHintStrategy()" class="px-2 py-0.5 rounded bg-[#0c100d] border border-[#2a4735] hover:border-emerald-400 text-[11px] font-bold text-emerald-300 transition">
+                            [INNY_SPOSÓB]
+                        </button>
+                    </div>
+                    <p id="addHintText"></p>
+                </div>
+            </div>
+        </section>
+
+        <!-- SEKCJA ODEJMOWANIA -->
+        <section id="tabSub" class="hidden space-y-4">
+            <div class="bg-[#0c100d] border border-[#1e3326] rounded p-4 sm:p-6 space-y-4">
+                <div class="font-extrabold text-3xl sm:text-5xl text-emerald-300 flex flex-wrap items-center gap-2 sm:gap-3">
+                    <span class="text-[#7f9486] text-xl sm:text-2xl">&gt;</span>
+                    <span id="eqSubA" class="text-emerald-300">12</span>
+                    <span class="text-amber-300">-</span>
+                    <span id="eqSubB" class="text-emerald-300">5</span>
+                    <span class="text-[#7f9486]">=</span>
+                    <span id="eqSubResult" class="text-amber-300 bg-[#070908] border border-emerald-500/50 px-3 py-0.5 rounded">?</span>
+                </div>
+
+                <!-- Ręczne wpisywanie wyniku -->
+                <div id="subManualInputRow" class="flex flex-wrap items-center gap-2">
+                    <label for="subStudentInput" class="text-xs sm:text-sm font-bold text-[#7f9486]">
+                        WYNIK&gt;
+                    </label>
+                    <input id="subStudentInput" type="number" inputmode="numeric" placeholder="_" onkeydown="if(event.key==='Enter') checkSubStudentAnswer()" class="w-24 px-3 py-1 rounded bg-[#070908] border border-[#2a4735] focus:border-emerald-400 outline-none text-center font-bold text-lg text-emerald-300">
+                    <button type="button" onclick="checkSubStudentAnswer()" class="px-3.5 py-1.5 rounded bg-emerald-400 hover:bg-emerald-300 text-black font-extrabold text-xs sm:text-sm transition">
+                        [SPRAWDŹ]
+                    </button>
+                    <button type="button" onclick="randomizeCurrentTab()" class="px-3 py-1.5 rounded bg-[#070908] hover:border-emerald-400 border border-[#2a4735] text-emerald-300 font-bold text-xs sm:text-sm transition">
+                        [NASTĘPNE -&gt;]
+                    </button>
+                    <span id="subStudentFeedback" class="text-xs sm:text-sm font-bold text-emerald-300"></span>
+                </div>
+
+                <!-- Kafelki wyboru w trybie wyzwania -->
+                <div id="subChallengeChoicesRow" class="hidden pt-1 space-y-2 max-w-lg">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-300">[TRYB_WYZWANIA] WYBIERZ POPRAWNY WYNIK:</span>
+                        <button type="button" onclick="generateSubQuizQuestion()" class="text-xs font-bold text-emerald-400 hover:underline">[NASTĘPNE -&gt;]</button>
+                    </div>
+                    <div id="subQuizOptions" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+                    <p id="subQuizFeedback" class="text-xs sm:text-sm font-bold text-emerald-300"></p>
+                </div>
+
+                <!-- Suwaki -->
+                <div data-sliders-section class="hidden grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#1e3326]">
+                    <div class="bg-[#070908] p-3 rounded border border-[#1e3326]">
+                        <div class="flex justify-between font-bold text-xs text-emerald-400 mb-1">
+                            <span>ODJEMNA_A</span>
+                            <span id="displaySubA">12</span>
+                        </div>
+                        <input id="sliderSubA" type="range" min="2" max="20" value="12" oninput="onSubSliderChange()" class="w-full cursor-pointer">
+                    </div>
+                    <div class="bg-[#070908] p-3 rounded border border-[#1e3326]">
+                        <div class="flex justify-between font-bold text-xs text-amber-300 mb-1">
+                            <span>ODJEMNIK_B</span>
+                            <span id="displaySubB">5</span>
+                        </div>
+                        <input id="sliderSubB" type="range" min="1" max="19" value="5" oninput="onSubSliderChange()" class="w-full cursor-pointer">
+                    </div>
+                </div>
+
+                <!-- Koszyki / wizualizacja bloków -->
+                <div data-baskets-section class="hidden space-y-2 pt-2 border-t border-[#1e3326]">
+                    <div id="subVerbalText" class="text-xs font-bold text-[#7f9486]"></div>
+                    <div id="subVisualStage" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+                </div>
+
+                <!-- Podpowiedź -->
+                <div data-hint-section class="bg-[#070908] border border-[#1e3326] rounded p-3.5 text-xs sm:text-sm text-[#b8cbbd] space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div id="subHintTitle" class="font-bold text-amber-300">[WSKAZÓWKA]:</div>
+                        <button type="button" onclick="cycleSubHintStrategy()" class="px-2 py-0.5 rounded bg-[#0c100d] border border-[#2a4735] hover:border-emerald-400 text-[11px] font-bold text-emerald-300 transition">
+                            [INNY_SPOSÓB]
+                        </button>
+                    </div>
+                    <p id="subHintText"></p>
+                </div>
+            </div>
+        </section>
+
+        <!-- SEKCJA MNOŻENIA -->
+        <section id="tabMult" class="hidden space-y-4">
+            <div class="bg-[#0c100d] border border-[#1e3326] rounded p-4 sm:p-6 space-y-4">
+                <div class="font-extrabold text-3xl sm:text-5xl text-emerald-300 flex flex-wrap items-center gap-2 sm:gap-3">
+                    <span class="text-[#7f9486] text-xl sm:text-2xl">&gt;</span>
+                    <span id="eqFactorA" class="text-emerald-300">3</span>
+                    <span class="text-amber-300">·</span>
+                    <span id="eqFactorB" class="text-emerald-300">4</span>
+                    <span class="text-[#7f9486]">=</span>
+                    <span id="eqResult" class="text-amber-300 bg-[#070908] border border-emerald-500/50 px-3 py-0.5 rounded">?</span>
+                </div>
+
+                <!-- Ręczne wpisywanie wyniku -->
+                <div id="multManualInputRow" class="flex flex-wrap items-center gap-2">
+                    <label for="multStudentInput" class="text-xs sm:text-sm font-bold text-[#7f9486]">
+                        WYNIK&gt;
+                    </label>
+                    <input id="multStudentInput" type="number" inputmode="numeric" placeholder="_" onkeydown="handleMultStudentKey(event)" class="w-24 px-3 py-1 rounded bg-[#070908] border border-[#2a4735] focus:border-emerald-400 outline-none text-center font-bold text-lg text-emerald-300">
+                    <button type="button" onclick="checkMultStudentAnswer()" class="px-3.5 py-1.5 rounded bg-emerald-400 hover:bg-emerald-300 text-black font-extrabold text-xs sm:text-sm transition">
+                        [SPRAWDŹ]
+                    </button>
+                    <button type="button" onclick="randomizeCurrentTab()" class="px-3 py-1.5 rounded bg-[#070908] hover:border-emerald-400 border border-[#2a4735] text-emerald-300 font-bold text-xs sm:text-sm transition">
+                        [NASTĘPNE -&gt;]
+                    </button>
+                    <span id="multStudentFeedback" class="text-xs sm:text-sm font-bold text-emerald-300"></span>
+                </div>
+
+                <!-- Kafelki wyboru w trybie wyzwania -->
+                <div id="multChallengeChoicesRow" class="hidden pt-1 space-y-2 max-w-lg">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-300">[TRYB_WYZWANIA] WYBIERZ POPRAWNY WYNIK:</span>
+                        <button type="button" onclick="generateMultQuizQuestion()" class="text-xs font-bold text-emerald-400 hover:underline">[NASTĘPNE -&gt;]</button>
+                    </div>
+                    <div id="multQuizOptions" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+                    <p id="multQuizFeedback" class="text-xs sm:text-sm font-bold text-emerald-300"></p>
+                </div>
+
+                <!-- Suwaki -->
+                <div data-sliders-section class="hidden grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#1e3326]">
+                    <div class="bg-[#070908] p-3 rounded border border-[#1e3326]">
+                        <div class="flex justify-between font-bold text-xs text-emerald-400 mb-1">
+                            <span>LICZBA_KOSZYKÓW</span>
+                            <span id="displayFactorA">3</span>
+                        </div>
+                        <input id="sliderFactorA" type="range" min="1" max="10" value="3" oninput="onMultSliderChange()" class="w-full cursor-pointer">
+                    </div>
+                    <div class="bg-[#070908] p-3 rounded border border-[#1e3326]">
+                        <div class="flex justify-between font-bold text-xs text-amber-300 mb-1">
+                            <span>SZTUK_W_KOSZYKU</span>
+                            <span id="displayFactorB">4</span>
+                        </div>
+                        <input id="sliderFactorB" type="range" min="1" max="10" value="4" oninput="onMultSliderChange()" class="w-full cursor-pointer">
+                    </div>
+                </div>
+
+                <!-- Koszyki mnożenia -->
+                <div data-baskets-section class="hidden space-y-2.5 pt-2 border-t border-[#1e3326]">
+                    <div id="eqAdditionText" class="text-xs font-bold text-[#7f9486]"></div>
+                    <div id="multBasketsContainer" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+                    <div id="multBigBagBox" class="bg-[#070908] border border-dashed border-[#2a4735] rounded p-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+                        <span class="font-bold text-amber-300">WIELKI_WOREK_ZLICZANIA: <span id="multBigBagCount" class="text-emerald-300">0 szt.</span></span>
+                        <span id="multBigBagStatus" class="text-[#7f9486]">Kliknij [SPRAWDŹ], aby zsumować wszystkie koszyki.</span>
+                    </div>
+                </div>
+
+                <!-- Podpowiedź -->
+                <div data-hint-section class="bg-[#070908] border border-[#1e3326] rounded p-3.5 text-xs sm:text-sm text-[#b8cbbd] space-y-1.5">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div id="multHintTitle" class="font-bold text-amber-300">[WSKAZÓWKA]:</div>
+                        <button type="button" onclick="cycleMultHintStrategy()" class="px-2 py-0.5 rounded bg-[#0c100d] border border-[#2a4735] hover:border-emerald-400 text-[11px] font-bold text-emerald-300 transition">
+                            [INNY_SPOSÓB]
+                        </button>
+                    </div>
+                    <p id="multHintText"></p>
+                </div>
+            </div>
+        </section>
+
+        <!-- SEKCJA DZIELENIA -->
+        <section id="tabDiv" class="hidden space-y-4">
+            <div class="bg-[#0c100d] border border-[#1e3326] rounded p-4 sm:p-6 space-y-4">
+                <div class="font-extrabold text-3xl sm:text-5xl text-emerald-300 flex flex-wrap items-center gap-2 sm:gap-3">
+                    <span class="text-[#7f9486] text-xl sm:text-2xl">&gt;</span>
+                    <span id="eqDividend" class="text-emerald-300">12</span>
+                    <span class="text-amber-300">:</span>
+                    <span id="eqDivisor" class="text-emerald-300">3</span>
+                    <span class="text-[#7f9486]">=</span>
+                    <span id="eqQuotient" class="text-amber-300 bg-[#070908] border border-emerald-500/50 px-3 py-0.5 rounded">?</span>
+                </div>
+
+                <!-- Ręczne wpisywanie wyniku -->
+                <div id="divManualInputRow" class="flex flex-wrap items-center gap-2">
+                    <label for="divStudentInput" class="text-xs sm:text-sm font-bold text-[#7f9486]">
+                        WYNIK&gt;
+                    </label>
+                    <input id="divStudentInput" type="number" inputmode="numeric" placeholder="_" onkeydown="handleDivStudentKey(event)" class="w-24 px-3 py-1 rounded bg-[#070908] border border-[#2a4735] focus:border-emerald-400 outline-none text-center font-bold text-lg text-emerald-300">
+                    <button type="button" onclick="checkDivStudentAnswer()" class="px-3.5 py-1.5 rounded bg-emerald-400 hover:bg-emerald-300 text-black font-extrabold text-xs sm:text-sm transition">
+                        [SPRAWDŹ]
+                    </button>
+                    <button type="button" onclick="randomizeCurrentTab()" class="px-3 py-1.5 rounded bg-[#070908] hover:border-emerald-400 border border-[#2a4735] text-emerald-300 font-bold text-xs sm:text-sm transition">
+                        [NASTĘPNE -&gt;]
+                    </button>
+                    <span id="divStudentFeedback" class="text-xs sm:text-sm font-bold text-emerald-300"></span>
+                </div>
+
+                <!-- Kafelki wyboru w trybie wyzwania -->
+                <div id="divChallengeChoicesRow" class="hidden pt-1 space-y-2 max-w-lg">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-300">[TRYB_WYZWANIA] WYBIERZ POPRAWNY WYNIK:</span>
+                        <button type="button" onclick="generateDivQuizQuestion()" class="text-xs font-bold text-emerald-400 hover:underline">[NASTĘPNE -&gt;]</button>
+                    </div>
+                    <div id="divQuizOptions" class="grid grid-cols-2 sm:grid-cols-4 gap-2"></div>
+                    <p id="divQuizFeedback" class="text-xs sm:text-sm font-bold text-emerald-300"></p>
+                </div>
+
+                <!-- Suwaki -->
+                <div data-sliders-section class="hidden grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#1e3326]">
+                    <div class="bg-[#070908] p-3 rounded border border-[#1e3326]">
+                        <div class="flex justify-between font-bold text-xs text-emerald-400 mb-1">
+                            <span>LICZBA_KOSZYKÓW</span>
+                            <span id="displayDivGroups">3</span>
+                        </div>
+                        <input id="sliderDivGroups" type="range" min="2" max="10" value="3" oninput="onDivSliderChange()" class="w-full cursor-pointer">
+                    </div>
+                    <div class="bg-[#070908] p-3 rounded border border-[#1e3326]">
+                        <div class="flex justify-between font-bold text-xs text-amber-300 mb-1">
+                            <span>SZTUK_NA_KOSZYK</span>
+                            <span id="displayDivPerGroup">4</span>
+                        </div>
+                        <input id="sliderDivPerGroup" type="range" min="1" max="10" value="4" oninput="onDivSliderChange()" class="w-full cursor-pointer">
+                    </div>
+                </div>
+
+                <!-- Koszyki dzielenia -->
+                <div data-baskets-section class="hidden space-y-2.5 pt-2 border-t border-[#1e3326]">
+                    <div id="divMultInverseText" class="text-xs font-bold text-[#7f9486]"></div>
+                    <div class="bg-[#070908] border border-[#1e3326] rounded p-3 space-y-1">
+                        <div id="divPoolStatus" class="text-xs font-bold text-amber-300">PULA: 12 szt.</div>
+                        <div id="divPoolItems" class="text-emerald-300"></div>
+                    </div>
+                    <div id="divGroupsContainer" class="grid grid-cols-2 sm:grid-cols-5 gap-2"></div>
+                </div>
+
+                <!-- Podpowiedź -->
+                <div data-hint-section class="bg-[#070908] border border-[#1e3326] rounded p-3.5 text-xs sm:text-sm text-[#b8cbbd] space-y-1">
+                    <div class="font-bold text-amber-300">[WSKAZÓWKA]:</div>
+                    <p id="divHintText"></p>
+                </div>
+            </div>
+        </section>
+
+        <!-- SEKCJA KOLEJNOŚCI DZIAŁAŃ -->
+        <section id="tabOrder" class="hidden space-y-4">
+            <div class="bg-[#0c100d] border border-[#1e3326] rounded p-4 sm:p-6 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div id="orderExpressionText" class="font-extrabold text-2xl sm:text-4xl text-emerald-300">
+                        &gt; 4 + 3 * 2 = ?
+                    </div>
+                    <span id="orderStepCounter" class="text-xs font-bold text-[#7f9486]">KROK 1</span>
+                </div>
+
+                <!-- Tryb zwykły: wieloetapowe upraszczanie (wybór działania -> wpisanie wyniku poddziałania) -->
+                <div id="orderInteractiveWorkspace" class="space-y-3 pt-1">
+                    <!-- Krok A: Wybór pierwszej operacji do wykonania -->
+                    <div id="orderSelectOpBox" class="space-y-2">
+                        <div class="text-xs font-bold uppercase tracking-wider text-amber-300">
+                            [KROK A] WYBIERZ DZIAŁANIE, KTÓRE WYKONUJEMY NAJPIERW:
+                        </div>
+                        <div id="orderOpChoices" class="flex flex-wrap gap-2"></div>
+                    </div>
+
+                    <!-- Krok B: Wpisanie wyniku wybranego fragmentu -->
+                    <div id="orderComputeOpBox" class="hidden flex-wrap items-center gap-2 bg-[#070908] border border-[#2a4735] rounded p-3">
+                        <span class="text-xs sm:text-sm font-bold text-amber-300">[KROK B] OBLICZ FRAGMENT:</span>
+                        <span id="orderSelectedSubExpr" class="font-extrabold text-base sm:text-lg text-emerald-300">3 · 2</span>
+                        <span class="text-[#7f9486] font-bold">=</span>
+                        <input id="orderSubStepInput" type="number" inputmode="numeric" placeholder="_" onkeydown="if(event.key==='Enter') submitOrderSubStep()" class="w-24 px-3 py-1 rounded bg-[#0c100d] border border-[#2a4735] focus:border-emerald-400 outline-none text-center font-bold text-lg text-emerald-300">
+                        <button type="button" onclick="submitOrderSubStep()" class="px-3.5 py-1.5 rounded bg-emerald-400 hover:bg-emerald-300 text-black font-extrabold text-xs sm:text-sm transition">
+                            [ZATWIERDŹ KROK]
+                        </button>
+                    </div>
+
+                    <!-- Historia kroków bieżącego wyrażenia -->
+                    <div id="orderStepTrail" class="space-y-1 text-xs text-[#7f9486]"></div>
+
+                    <div class="flex flex-wrap items-center gap-3 pt-1">
+                        <button type="button" onclick="randomizeCurrentTab()" class="px-3 py-1.5 rounded bg-[#070908] hover:border-emerald-400 border border-[#2a4735] text-emerald-300 font-bold text-xs sm:text-sm transition">
+                            [NASTĘPNE -&gt;]
+                        </button>
+                        <span id="orderFeedback" class="text-xs sm:text-sm font-bold text-emerald-300"></span>
+                    </div>
+                </div>
+
+                <!-- Tryb wyzwania: podaj od razu końcowy wynik całego wyrażenia -->
+                <div id="orderChallengeChoicesRow" class="hidden pt-1 space-y-2.5 max-w-2xl">
+                    <div class="flex flex-wrap items-center gap-3">
+                        <span class="text-xs font-bold uppercase tracking-wider text-amber-300">[TRYB_WYZWANIA] PODAJ KOŃCOWY WYNIK CAŁEGO WYRAŻENIA:</span>
+                        <button type="button" onclick="generateOrderQuizQuestion()" class="text-xs font-bold text-emerald-400 hover:underline">[NASTĘPNE -&gt;]</button>
+                    </div>
+                    <div class="flex flex-wrap items-center gap-2">
+                        <label for="orderChallengeInput" class="text-xs sm:text-sm font-bold text-[#7f9486]">WYNIK&gt;</label>
+                        <input id="orderChallengeInput" type="number" inputmode="numeric" placeholder="_" onkeydown="if(event.key==='Enter') checkOrderChallengeAnswer()" class="w-24 px-3 py-1 rounded bg-[#070908] border border-[#2a4735] focus:border-emerald-400 outline-none text-center font-bold text-lg text-emerald-300">
+                        <button type="button" onclick="checkOrderChallengeAnswer()" class="px-3.5 py-1.5 rounded bg-emerald-400 hover:bg-emerald-300 text-black font-extrabold text-xs sm:text-sm transition">
+                            [SPRAWDŹ]
+                        </button>
+                    </div>
+                    <div id="orderQuizOptions" class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1"></div>
+                    <p id="orderQuizFeedback" class="text-xs sm:text-sm font-bold text-emerald-300"></p>
+                </div>
+
+                <div data-hint-section class="bg-[#070908] border border-[#1e3326] rounded p-3.5 text-xs sm:text-sm text-[#b8cbbd] space-y-1">
+                    <div class="font-bold text-amber-300">[WSKAZÓWKA] KOLEJNOŚĆ WYKONYWANIA DZIAŁAŃ:</div>
+                    <p id="orderStepHint">1. Nawiasy () -&gt; 2. Mnożenie · i dzielenie : (od lewej do prawej) -&gt; 3. Dodawanie + i odejmowanie - (od lewej do prawej).</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- HISTORIA ODPOWIEDZI (WSPÓLNA DLA CAŁEJ SESJI) -->
+        <section id="historySection" class="bg-[#0c100d] border border-[#1e3326] rounded p-4 sm:p-5 space-y-3">
+            <div class="flex items-center justify-between gap-2 border-b border-[#1e3326] pb-2">
+                <h2 class="font-bold text-xs sm:text-sm uppercase tracking-wider text-emerald-400">
+                    // HISTORIA_ODPOWIEDZI <span id="historyCount" class="text-[#7f9486]">(0)</span>
+                </h2>
+                <button type="button" onclick="clearAnswerHistory()" class="px-2 py-0.5 rounded bg-[#070908] border border-[#2a4735] hover:border-amber-300 text-[11px] font-bold text-[#7f9486] hover:text-amber-300 transition">
+                    [WYCZYŚĆ]
+                </button>
+            </div>
+            <div id="answerHistoryList" class="space-y-1.5 max-h-60 overflow-y-auto text-xs sm:text-sm">
+                <p class="text-[#7f9486]"># Brak rozwiązanych zadań w tej sesji.</p>
+            </div>
+        </section>
+    </main>
+
+    <script>
+        // --- Pomocnik polskiej odmiany rzeczowników po liczebnikach ---
+        function odmiana(n, mianownikPoj, mianownikMn, dopelniaczMn) {
+            const abs = Math.abs(n);
+            const lastTwo = abs % 100;
+            const lastOne = abs % 10;
+            if (abs === 1) return `${n} ${mianownikPoj}`;
+            if (lastTwo >= 12 && lastTwo <= 14) return `${n} ${dopelniaczMn}`;
+            if (lastOne >= 2 && lastOne <= 4) return `${n} ${mianownikMn}`;
+            return `${n} ${dopelniaczMn}`;
+        }
+
+        // --- Stan aplikacji ---
+        let activeMainTab = 'add';
+        let difficultyLevel = 1;
+
+        // Domyślnie: podpowiedzi WŁ., koszyki WYŁ., suwaki WYŁ.
+        let showHints = true;
+        let showBaskets = false;
+        let showSliders = false;
+
+        // Stan dodawania
+        let addA = 6;
+        let addB = 5;
+        let addBigEnabled = false;
+        let isAddQuizMode = false;
+        let currentAddQuizAnswer = null;
+        let addHintStrategyIndex = 0;
+
+        // Stan odejmowania
+        let subA = 12;
+        let subB = 5;
+        let subBigEnabled = false;
+        let isSubQuizMode = false;
+        let currentSubQuizAnswer = null;
+        let subHintStrategyIndex = 0;
+
+        // Stan mnożenia
+        let factorA = 3;
+        let factorB = 4;
+        let bigNumbersEnabled = false;
+        let isMultQuizMode = false;
+        let currentQuizAnswer = null;
+        let multHintStrategyIndex = 0;
+
+        // Stan dzielenia
+        let divGroupsCount = 3;
+        let divPerGroup = 4;
+        let divBigEnabled = false;
+        let isDivQuizMode = false;
+        let currentDivQuizAnswer = null;
+
+        // Stan kolejności działań (wieloetapowe wyrażenia)
+        let currentOrderTask = { originalExpr: '4 + 3 * 2', answer: 10, hint: '' };
+        let orderWorkTokens = [];
+        let orderPendingOp = null;
+        let orderTrailLines = [];
+        let isOrderQuizMode = false;
+
+        // Historia odpowiedzi w otwartej sesji (najnowszy wpis na górze)
+        let sessionHistory = [];
+        let lastRecordedSignature = '';
+
+        function addHistoryEntry(moduleLabel, equationWithResult, isChallenge = false) {
+            const signature = `${moduleLabel}|${equationWithResult}`;
+            if (signature === lastRecordedSignature) return;
+            lastRecordedSignature = signature;
+
+            // Gwiazdka dla aktywnego gracza (wspólna z resztą aplikacji)
+            if (window.Store && Store.getActive()) {
+                const r = Store.addStars(1);
+                updateProfileBadge();
+                if (r.newSticker) Store.toast(`Nowa naklejka do albumu: <span style="font-size:32px">${r.newSticker.animal.e}</span>`);
+            }
+
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('pl-PL', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+            sessionHistory.unshift({
+                time: timeStr,
+                module: moduleLabel,
+                equation: equationWithResult,
+                challenge: isChallenge
+            });
+            renderAnswerHistory();
+        }
+
+        function updateProfileBadge() {
+            const badge = document.getElementById('profileBadge');
+            const p = window.Store && Store.getActive();
+            if (!badge) return;
+            badge.classList.toggle('hidden', !p);
+            if (p) badge.innerText = `${p.avatar} ${p.name} ⭐ ${p.stars}`;
+        }
+
+        function clearAnswerHistory() {
+            playSound('click');
+            sessionHistory = [];
+            lastRecordedSignature = '';
+            renderAnswerHistory();
+        }
+
+        function renderAnswerHistory() {
+            const listEl = document.getElementById('answerHistoryList');
+            const countEl = document.getElementById('historyCount');
+            if (!listEl || !countEl) return;
+
+            countEl.innerText = `(${sessionHistory.length})`;
+            if (sessionHistory.length === 0) {
+                listEl.innerHTML = `<p class="text-[#7f9486]"># Brak rozwiązanych zadań w tej sesji.</p>`;
+                return;
+            }
+
+            listEl.innerHTML = sessionHistory.map((item, idx) => `
+                <div class="flex flex-wrap items-center justify-between gap-2 bg-[#070908] border border-[#1e3326] rounded px-3 py-1.5 ${idx === 0 ? 'pop-in border-emerald-500/40' : ''}">
+                    <div class="flex flex-wrap items-center gap-2">
+                        <span class="text-[#7f9486] text-[11px]">[${item.time}]</span>
+                        <span class="text-amber-300 font-bold text-[11px]">[${item.module}${item.challenge ? ' • WYZWANIE' : ''}]</span>
+                        <span class="text-emerald-300 font-bold">${item.equation}</span>
+                    </div>
+                    <span class="text-emerald-400 font-bold text-[11px]">[DOBRZE]</span>
+                </div>
+            `).join('');
+        }
+
+        function randInt(min, max) {
+            return Math.floor(Math.random() * (max - min + 1)) + min;
+        }
+
+        // Zwraca zbiór 4 różnych odpowiedzi (poprawna + 3 bliskie), nigdy nie zapętla się
+        function buildDistractors(answer, spread, minValue) {
+            const opts = new Set([answer]);
+            for (let attempt = 0; attempt < 200 && opts.size < 4; attempt++) {
+                const v = answer + randInt(1, spread) * (Math.random() < 0.5 ? -1 : 1);
+                if (v >= minValue) opts.add(v);
+            }
+            for (let v = answer + 1; opts.size < 4; v++) opts.add(v);
+            return opts;
+        }
+
+        function playSound(type) {
+            return; // dźwięki wyłączone: rozpraszały
+            try {
+                const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                if (!AudioCtx) return;
+                if (!window.__sharedAudioCtx) window.__sharedAudioCtx = new AudioCtx();
+                const ctx = window.__sharedAudioCtx;
+                if (ctx.state === 'suspended') ctx.resume();
+                const osc = ctx.createOscillator();
+                const gain = ctx.createGain();
+                osc.type = 'square';
+                osc.connect(gain);
+                gain.connect(ctx.destination);
+                if (type === 'win') {
+                    osc.frequency.setValueAtTime(523.25, ctx.currentTime);
+                    osc.frequency.setValueAtTime(783.99, ctx.currentTime + 0.09);
+                } else if (type === 'wrong') {
+                    osc.frequency.setValueAtTime(190, ctx.currentTime);
+                    osc.frequency.setValueAtTime(140, ctx.currentTime + 0.1);
+                } else {
+                    osc.frequency.setValueAtTime(440, ctx.currentTime);
+                }
+                gain.gain.setValueAtTime(0.035, ctx.currentTime);
+                gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.2);
+                osc.start();
+                osc.stop(ctx.currentTime + 0.2);
+            } catch (e) {}
+        }
+
+        function triggerConfetti() {
+            const glyphs = ['[DOBRZE]', '1', '0', '+', '*'];
+            for (let i = 0; i < 18; i++) {
+                const piece = document.createElement('div');
+                piece.className = 'confetti-piece text-xs text-emerald-400';
+                piece.innerText = glyphs[i % glyphs.length];
+                piece.style.left = Math.random() * 100 + 'vw';
+                piece.style.animationDuration = (1.3 + Math.random() * 0.9) + 's';
+                document.body.appendChild(piece);
+                setTimeout(() => piece.remove(), 2400);
+            }
+        }
+
+        // --- Zarządzanie kategorią i poziomem ---
+        function switchCategory(categoryValue) {
+            playSound('click');
+            isAddQuizMode = false;
+            isSubQuizMode = false;
+            isMultQuizMode = false;
+            isDivQuizMode = false;
+            isOrderQuizMode = false;
+
+            document.getElementById('addManualInputRow')?.classList.remove('hidden');
+            document.getElementById('addChallengeChoicesRow')?.classList.add('hidden');
+            document.getElementById('subManualInputRow')?.classList.remove('hidden');
+            document.getElementById('subChallengeChoicesRow')?.classList.add('hidden');
+            document.getElementById('multManualInputRow')?.classList.remove('hidden');
+            document.getElementById('multChallengeChoicesRow')?.classList.add('hidden');
+            document.getElementById('divManualInputRow')?.classList.remove('hidden');
+            document.getElementById('divChallengeChoicesRow')?.classList.add('hidden');
+            document.getElementById('orderInteractiveWorkspace')?.classList.remove('hidden');
+            document.getElementById('orderChallengeChoicesRow')?.classList.add('hidden');
+
+            switch (categoryValue) {
+                case 'add':
+                    activeMainTab = 'add';
+                    addBigEnabled = false;
+                    break;
+                case 'addBig':
+                    activeMainTab = 'add';
+                    addBigEnabled = true;
+                    break;
+                case 'sub':
+                    activeMainTab = 'sub';
+                    subBigEnabled = false;
+                    break;
+                case 'subBig':
+                    activeMainTab = 'sub';
+                    subBigEnabled = true;
+                    break;
+                case 'mult':
+                    activeMainTab = 'mult';
+                    bigNumbersEnabled = false;
+                    break;
+                case 'multBig':
+                    activeMainTab = 'mult';
+                    bigNumbersEnabled = true;
+                    break;
+                case 'div':
+                    activeMainTab = 'div';
+                    divBigEnabled = false;
+                    break;
+                case 'divBig':
+                    activeMainTab = 'div';
+                    divBigEnabled = true;
+                    break;
+                case 'order':
+                    activeMainTab = 'order';
+                    generateOrderTask();
+                    break;
+            }
+
+            document.getElementById('tabAdd').classList.toggle('hidden', activeMainTab !== 'add');
+            document.getElementById('tabSub').classList.toggle('hidden', activeMainTab !== 'sub');
+            document.getElementById('tabMult').classList.toggle('hidden', activeMainTab !== 'mult');
+            document.getElementById('tabDiv').classList.toggle('hidden', activeMainTab !== 'div');
+            document.getElementById('tabOrder').classList.toggle('hidden', activeMainTab !== 'order');
+
+            syncSliderRanges();
+            updateAllTabs();
+            syncTopButtonsUI();
+        }
+
+        function setDifficultyLevel(lvl) {
+            playSound('click');
+            difficultyLevel = lvl;
+            [1, 2, 3].forEach(n => {
+                const btn = document.getElementById('lvlBtn' + n);
+                if (!btn) return;
+                btn.className = n === lvl
+                    ? "px-2 py-0.5 rounded bg-emerald-400 text-black text-xs font-extrabold transition"
+                    : "px-2 py-0.5 rounded bg-[#101712] hover:text-emerald-300 text-[#7f9486] text-xs font-bold transition";
+            });
+            randomizeCurrentTab();
+        }
+
+        // --- Przełączniki globalne (Podpowiedzi, Koszyki, Suwaki) ---
+        function toggleHintsVisibility() {
+            playSound('click');
+            showHints = !showHints;
+            applyGlobalSectionVisibility();
+        }
+
+        function toggleBasketsVisibility() {
+            playSound('click');
+            showBaskets = !showBaskets;
+            applyGlobalSectionVisibility();
+        }
+
+        function toggleSlidersVisibility() {
+            playSound('click');
+            showSliders = !showSliders;
+            applyGlobalSectionVisibility();
+        }
+
+        function applyGlobalSectionVisibility() {
+            const hintsBtn = document.getElementById('toggleHintsBtn');
+            const basketsBtn = document.getElementById('toggleBasketsBtn');
+            const slidersBtn = document.getElementById('toggleSlidersBtn');
+
+            const activeToggleClass = "px-2.5 py-0.5 rounded bg-emerald-400/15 text-emerald-300 border border-emerald-400/60 text-xs font-bold transition";
+            const inactiveToggleClass = "px-2.5 py-0.5 rounded bg-[#070908] text-[#7f9486] border border-[#1e3326] text-xs font-bold transition";
+
+            if (hintsBtn) {
+                hintsBtn.innerText = showHints ? "[PODPOWIEDZI: WŁ.]" : "[PODPOWIEDZI: WYŁ.]";
+                hintsBtn.className = showHints ? activeToggleClass : inactiveToggleClass;
+            }
+
+            if (basketsBtn) {
+                basketsBtn.innerText = showBaskets ? "[KOSZYKI: WŁ.]" : "[KOSZYKI: WYŁ.]";
+                basketsBtn.className = showBaskets ? activeToggleClass : inactiveToggleClass;
+            }
+
+            if (slidersBtn) {
+                slidersBtn.innerText = showSliders ? "[SUWAKI: WŁ.]" : "[SUWAKI: WYŁ.]";
+                slidersBtn.className = showSliders ? activeToggleClass : inactiveToggleClass;
+            }
+
+            document.querySelectorAll('[data-hint-section]').forEach(el => {
+                el.classList.toggle('hidden', !showHints);
+            });
+
+            document.querySelectorAll('[data-baskets-section]').forEach(el => {
+                el.classList.toggle('hidden', !showBaskets);
+            });
+
+            document.querySelectorAll('[data-sliders-section]').forEach(el => {
+                el.classList.toggle('hidden', !showSliders);
+                el.classList.toggle('grid', showSliders);
+            });
+
+            const bigBagBox = document.getElementById('multBigBagBox');
+            if (bigBagBox) {
+                bigBagBox.classList.toggle('hidden', isMultQuizMode);
+            }
+        }
+
+        function syncSliderRanges() {
+            const addMax = addBigEnabled ? 45 : 15;
+            const sAddA = document.getElementById('sliderAddA');
+            const sAddB = document.getElementById('sliderAddB');
+            if (sAddA) { sAddA.max = addMax; addA = Math.min(addA, addMax); sAddA.value = addA; }
+            if (sAddB) { sAddB.max = addMax; addB = Math.min(addB, addMax); sAddB.value = addB; }
+
+            const subMax = subBigEnabled ? 100 : 20;
+            const sSubA = document.getElementById('sliderSubA');
+            const sSubB = document.getElementById('sliderSubB');
+            if (sSubA) { sSubA.max = subMax; subA = Math.min(Math.max(subA, 2), subMax); sSubA.value = subA; }
+            if (sSubB) { sSubB.max = Math.max(1, subA - 1); subB = Math.min(subB, Math.max(1, subA - 1)); sSubB.value = subB; }
+
+            const multMax = bigNumbersEnabled ? 25 : 10;
+            const sFacA = document.getElementById('sliderFactorA');
+            const sFacB = document.getElementById('sliderFactorB');
+            if (sFacA) { sFacA.max = multMax; factorA = Math.min(factorA, multMax); sFacA.value = factorA; }
+            if (sFacB) { sFacB.max = multMax; factorB = Math.min(factorB, multMax); sFacB.value = factorB; }
+
+            const divMax = divBigEnabled ? 15 : 10;
+            const sDivG = document.getElementById('sliderDivGroups');
+            const sDivP = document.getElementById('sliderDivPerGroup');
+            if (sDivG) { sDivG.max = divMax; divGroupsCount = Math.min(Math.max(divGroupsCount, 2), divMax); sDivG.value = divGroupsCount; }
+            if (sDivP) { sDivP.max = divMax; divPerGroup = Math.min(divPerGroup, divMax); sDivP.value = divPerGroup; }
+        }
+
+        function flipCurrentTabValues() {
+            playSound('click');
+            if (activeMainTab === 'add') {
+                [addA, addB] = [addB, addA];
+                addHintStrategyIndex = 0;
+                updateAddUI();
+            } else if (activeMainTab === 'mult') {
+                [factorA, factorB] = [factorB, factorA];
+                multHintStrategyIndex = 0;
+                updateMultUI();
+            }
+        }
+
+        // --- Wspólne losowanie liczb (tryb zwykły i wyzwanie, zgodne z poziomem i etykietą modułu) ---
+        function pickAddNumbers() {
+            const total = addBigEnabled ? [40, 70, 100][difficultyLevel - 1] : [10, 15, 20][difficultyLevel - 1];
+            const a = randInt(1, total - 1);
+            const b = randInt(1, total - a);
+            return [a, b];
+        }
+
+        function pickSubNumbers() {
+            const maxV = subBigEnabled ? [30, 60, 100][difficultyLevel - 1] : [10, 15, 20][difficultyLevel - 1];
+            const a = randInt(4, maxV);
+            const b = randInt(1, a - 1);
+            return [a, b];
+        }
+
+        function pickMultNumbers() {
+            const maxV = bigNumbersEnabled ? [12, 18, 25][difficultyLevel - 1] : [5, 8, 10][difficultyLevel - 1];
+            return [randInt(2, maxV), randInt(2, Math.min(10, maxV))];
+        }
+
+        function pickDivNumbers() {
+            const maxV = divBigEnabled ? [8, 12, 15][difficultyLevel - 1] : [5, 8, 10][difficultyLevel - 1];
+            return [randInt(2, maxV), randInt(2, maxV)];
+        }
+
+        function randomizeCurrentTab() {
+            playSound('click');
+            if (activeMainTab === 'add') {
+                if (isAddQuizMode) { generateAddQuizQuestion(); return; }
+                [addA, addB] = pickAddNumbers();
+                addHintStrategyIndex = 0;
+                document.getElementById('addStudentInput').value = '';
+                document.getElementById('addStudentFeedback').innerText = '';
+                document.getElementById('eqAddResult').innerText = '?';
+                updateAddUI();
+            } else if (activeMainTab === 'sub') {
+                if (isSubQuizMode) { generateSubQuizQuestion(); return; }
+                const [a, b] = pickSubNumbers();
+                subHintStrategyIndex = 0;
+                document.getElementById('subStudentInput').value = '';
+                document.getElementById('subStudentFeedback').innerText = '';
+                document.getElementById('eqSubResult').innerText = '?';
+                setSubNumbers(a, b);
+            } else if (activeMainTab === 'mult') {
+                if (isMultQuizMode) { generateMultQuizQuestion(); return; }
+                [factorA, factorB] = pickMultNumbers();
+                multHintStrategyIndex = 0;
+                document.getElementById('multStudentInput').value = '';
+                document.getElementById('multStudentFeedback').innerText = '';
+                document.getElementById('eqResult').innerText = '?';
+                updateMultUI();
+            } else if (activeMainTab === 'div') {
+                if (isDivQuizMode) { generateDivQuizQuestion(); return; }
+                [divGroupsCount, divPerGroup] = pickDivNumbers();
+                document.getElementById('divStudentInput').value = '';
+                document.getElementById('divStudentFeedback').innerText = '';
+                document.getElementById('eqQuotient').innerText = '?';
+                updateDivUI();
+            } else if (activeMainTab === 'order') {
+                if (isOrderQuizMode) { generateOrderQuizQuestion(); return; }
+                generateOrderTask();
+            }
+        }
+
+        function toggleCurrentTabChallenge() {
+            if (activeMainTab === 'add') toggleAddQuizMode();
+            else if (activeMainTab === 'sub') toggleSubQuizMode();
+            else if (activeMainTab === 'mult') toggleMultQuizMode();
+            else if (activeMainTab === 'div') toggleDivQuizMode();
+            else if (activeMainTab === 'order') toggleOrderQuizMode();
+        }
+
+        function syncTopButtonsUI() {
+            const challengeBtn = document.getElementById('challengeTopBtn');
+            const flipBtn = document.getElementById('flipValuesBtn');
+
+            if (flipBtn) {
+                const canFlip = activeMainTab === 'add' || activeMainTab === 'mult';
+                flipBtn.disabled = !canFlip;
+                flipBtn.classList.toggle('opacity-35', !canFlip);
+                flipBtn.classList.toggle('cursor-not-allowed', !canFlip);
+            }
+
+            if (challengeBtn) {
+                const isChallengeActive =
+                    (activeMainTab === 'add' && isAddQuizMode) ||
+                    (activeMainTab === 'sub' && isSubQuizMode) ||
+                    (activeMainTab === 'div' && isDivQuizMode) ||
+                    (activeMainTab === 'mult' && isMultQuizMode) ||
+                    (activeMainTab === 'order' && isOrderQuizMode);
+
+                challengeBtn.className = isChallengeActive
+                    ? "px-2.5 py-0.5 rounded bg-amber-300 text-black border border-amber-300 text-xs font-extrabold transition"
+                    : "px-2.5 py-0.5 rounded border border-amber-400/50 bg-[#14120a] hover:border-amber-300 text-amber-300 text-xs font-bold transition";
+                challengeBtn.innerText = isChallengeActive ? "[WYZWANIE: WŁ.]" : "[WYZWANIE: WYŁ.]";
+            }
+        }
+
+        // --- Dodawanie (dobór najodpowiedniejszej strategii pod konkretne liczby) ---
+        function onAddSliderChange() {
+            addA = parseInt(document.getElementById('sliderAddA').value, 10) || 1;
+            addB = parseInt(document.getElementById('sliderAddB').value, 10) || 1;
+            addHintStrategyIndex = 0;
+            updateAddUI();
+        }
+
+        function cycleAddHintStrategy() {
+            playSound('click');
+            const strategies = buildAddHintStrategies(addA, addB);
+            addHintStrategyIndex = (addHintStrategyIndex + 1) % strategies.length;
+            renderAddHint();
+        }
+
+        function buildAddHintStrategies(a, b) {
+            const ranked = [];
+            const larger = Math.max(a, b);
+            const smaller = Math.min(a, b);
+
+            // 1. Końcówka 9 lub 19 -> zaokrąglij do 10 / 20 i odejmij 1 (najwyższy priorytet dla takich liczb)
+            if (b === 9 || a === 9 || b === 19 || a === 19) {
+                const nineVal = (b === 9 || b === 19) ? b : a;
+                const otherVal = nineVal === b ? a : b;
+                const roundUp = nineVal + 1;
+                ranked.push({
+                    score: 100,
+                    title: `[WSKAZÓWKA] Zaokrąglij ${nineVal} do ${roundUp}:`,
+                    text: `Zamiast dodawać ${nineVal}, dodaj najpierw pełne ${roundUp}: ${otherVal} + ${roundUp} = ${otherVal + roundUp}, a potem odejmij 1.`
+                });
+            }
+
+            // 2. Podwojenie lub prawie podwojenie (gdy liczby są równe albo różnią się o 1 lub 2)
+            if (Math.abs(a - b) <= 2) {
+                const diff = larger - smaller;
+                ranked.push({
+                    score: diff === 0 ? 98 : 92,
+                    title: diff === 0 ? `[WSKAZÓWKA] Podwojenie liczby ${a}:` : `[WSKAZÓWKA] Prawie podwojenie (${smaller} + ${smaller}):`,
+                    text: diff === 0
+                        ? `Obie liczby są równe (${a}), więc policz dwukrotność liczby ${a}.`
+                        : `Policz najpierw dwukrotność mniejszej liczby: ${smaller} + ${smaller} = ${smaller * 2}, a potem dodaj brakujące ${odmiana(diff, 'jedność', 'jedności', 'jedności')}.`
+                });
+            }
+
+            // 3. Dopełnienie do pełnej dziesiątki (gdy przekraczamy próg dziesiątkowy)
+            const nextTen = (Math.floor(larger / 10) + 1) * 10;
+            const needToTen = nextTen - larger;
+            if (needToTen > 0 && needToTen < smaller) {
+                const rest = smaller - needToTen;
+                ranked.push({
+                    score: 95,
+                    title: `[WSKAZÓWKA] Dopełnienie do ${nextTen}:`,
+                    text: `Z liczby ${smaller} pożycz ${needToTen}, aby z ${larger} uzyskać pełne ${nextTen}. Zostaje jeszcze ${rest}, więc dodaj: ${nextTen} + ${rest}.`
+                });
+            }
+
+            // 4. Rozbicie na dziesiątki i jedności (idealne, gdy obie liczby mają >= 10)
+            if (a >= 10 && b >= 10) {
+                const tensA = Math.floor(a / 10) * 10;
+                const onesA = a % 10;
+                const tensB = Math.floor(b / 10) * 10;
+                const onesB = b % 10;
+                ranked.push({
+                    score: 90,
+                    title: `[WSKAZÓWKA] Dziesiątki i jedności osobno:`,
+                    text: `Dodaj osobno dziesiątki (${tensA} + ${tensB} = ${tensA + tensB}) oraz jedności (${onesA} + ${onesB} = ${onesA + onesB}), a następnie złącz oba wyniki.`
+                });
+            }
+
+            // 5. Zawsze dostępna: zacznij od większej liczby
+            if (a !== b) {
+                ranked.push({
+                    score: smaller <= 4 ? 88 : 65,
+                    title: `[WSKAZÓWKA] Zacznij od większej liczby (${larger}):`,
+                    text: `Zamień kolejność na ${larger} + ${smaller} i dolicz od ${larger} w górę tylko ${odmiana(smaller, 'krok', 'kroki', 'kroków')}.`
+                });
+            }
+
+            // 6. Skoki co 2 lub 5
+            const step = smaller >= 6 ? 5 : 2;
+            const fullSteps = Math.floor(smaller / step);
+            const restSteps = smaller % step;
+            if (fullSteps >= 1) {
+                ranked.push({
+                    score: 50,
+                    title: `[WSKAZÓWKA] Liczenie skokami co ${step}:`,
+                    text: `Zacznij od ${larger} i wykonaj ${odmiana(fullSteps, 'skok', 'skoki', 'skoków')} po ${step}${restSteps > 0 ? ` oraz dopisz jeszcze ${restSteps}` : ''}.`
+                });
+            }
+
+            ranked.sort((x, y) => y.score - x.score);
+            return ranked;
+        }
+
+        function renderAddHint() {
+            const strategies = buildAddHintStrategies(addA, addB);
+            const current = strategies[addHintStrategyIndex % strategies.length];
+            const titleEl = document.getElementById('addHintTitle');
+            const textEl = document.getElementById('addHintText');
+            if (titleEl) titleEl.innerText = current.title;
+            if (textEl) textEl.innerText = current.text;
+        }
+
+        function renderAsciiBlocks(count, maxVisible = 30) {
+            const shown = Math.min(count, maxVisible);
+            const bar = '▪'.repeat(shown);
+            return count > maxVisible ? `${bar} [+${count - maxVisible}]` : bar;
+        }
+
+        function updateAddUI() {
+            document.getElementById('eqAddA').innerText = addA;
+            document.getElementById('eqAddB').innerText = addB;
+            document.getElementById('displayAddA').innerText = addA;
+            document.getElementById('displayAddB').innerText = addB;
+            document.getElementById('sliderAddA').value = addA;
+            document.getElementById('sliderAddB').value = addB;
+            document.getElementById('addVerbalText').innerText = `# ${odmiana(addA, 'element', 'elementy', 'elementów')} w grupie A oraz ${odmiana(addB, 'element', 'elementy', 'elementów')} w grupie B — ile razem?`;
+            renderAddHint();
+
+            const stage = document.getElementById('addVisualStage');
+            stage.innerHTML = `
+                <div class="bg-[#070908] border border-[#1e3326] rounded p-3 space-y-1.5">
+                    <div class="text-xs font-bold text-emerald-400">GRUPA_A [${addA}]</div>
+                    <div class="text-sm tracking-widest break-all text-emerald-300">${renderAsciiBlocks(addA)}</div>
+                </div>
+                <div class="bg-[#070908] border border-[#1e3326] rounded p-3 space-y-1.5">
+                    <div class="text-xs font-bold text-amber-300">GRUPA_B [${addB}]</div>
+                    <div class="text-sm tracking-widest break-all text-amber-300">${renderAsciiBlocks(addB)}</div>
+                </div>
+                <div id="addCombinedBasket" class="bg-[#070908] border border-dashed border-[#2a4735] rounded p-3 space-y-1.5">
+                    <div class="text-xs font-bold text-[#7f9486]">SUMA_BUFORÓW</div>
+                    <div id="addCombinedCount" class="font-bold text-sm text-emerald-400">[OCZEKUJE NA WYNIK]</div>
+                </div>
+            `;
+        }
+
+        function checkAddStudentAnswer() {
+            const val = parseInt(document.getElementById('addStudentInput').value, 10);
+            const fb = document.getElementById('addStudentFeedback');
+            const correct = addA + addB;
+            const combined = document.getElementById('addCombinedCount');
+            if (isNaN(val)) {
+                fb.className = "text-xs sm:text-sm font-bold text-amber-300";
+                fb.innerText = "[BŁĄD] WPISZ LICZBĘ";
+                return;
+            }
+            if (combined) combined.innerText = `RAZEM: ${odmiana(correct, 'sztuka', 'sztuki', 'sztuk')}`;
+            if (val === correct) {
+                playSound('win');
+                triggerConfetti();
+                document.getElementById('eqAddResult').innerText = correct;
+                fb.className = "text-xs sm:text-sm font-bold text-emerald-400";
+                fb.innerText = `[DOBRZE] ${addA} + ${addB} = ${correct}`;
+                addHistoryEntry('DODAWANIE', `${addA} + ${addB} = ${correct}`, false);
+            } else {
+                playSound('wrong');
+                fb.className = "text-xs sm:text-sm font-bold text-amber-300";
+                fb.innerText = val < correct ? "[BŁĄD] ZA MAŁO — SPRÓBUJ PONOWNIE" : "[BŁĄD] ZA DUŻO — SPRÓBUJ PONOWNIE";
+            }
+        }
+
+        function toggleAddQuizMode() {
+            playSound('click');
+            isAddQuizMode = !isAddQuizMode;
+            document.getElementById('addManualInputRow')?.classList.toggle('hidden', isAddQuizMode);
+            document.getElementById('addChallengeChoicesRow')?.classList.toggle('hidden', !isAddQuizMode);
+            syncTopButtonsUI();
+            if (isAddQuizMode) generateAddQuizQuestion();
+            else {
+                document.getElementById('eqAddResult').innerText = '?';
+                updateAddUI();
+            }
+        }
+
+        function generateAddQuizQuestion() {
+            [addA, addB] = pickAddNumbers();
+            addHintStrategyIndex = 0;
+            currentAddQuizAnswer = addA + addB;
+            document.getElementById('eqAddResult').innerText = '?';
+            updateAddUI();
+            document.getElementById('addQuizFeedback').innerText = '';
+            const opts = buildDistractors(currentAddQuizAnswer, 5, 1);
+            const container = document.getElementById('addQuizOptions');
+            container.innerHTML = '';
+            Array.from(opts).sort(() => Math.random() - 0.5).forEach(opt => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = "py-2 rounded bg-[#070908] hover:bg-emerald-400 hover:text-black border border-[#2a4735] font-extrabold text-base text-emerald-300 transition";
+                btn.innerText = `[ ${opt} ]`;
+                btn.onclick = () => {
+                    const fb = document.getElementById('addQuizFeedback');
+                    if (opt === currentAddQuizAnswer) {
+                        playSound('win');
+                        triggerConfetti();
+                        document.getElementById('eqAddResult').innerText = opt;
+                        fb.className = "text-xs sm:text-sm font-bold text-emerald-400";
+                        fb.innerText = `[DOBRZE] ${addA} + ${addB} = ${opt}`;
+                        addHistoryEntry('DODAWANIE', `${addA} + ${addB} = ${opt}`, true);
+                        setTimeout(generateAddQuizQuestion, 850);
+                    } else {
+                        playSound('wrong');
+                        fb.className = "text-xs sm:text-sm font-bold text-amber-300";
+                        fb.innerText = "[BŁĄD] NIEPOPRAWNA WARTOŚĆ";
+                    }
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        // --- Odejmowanie (dobór najodpowiedniejszej strategii) ---
+        function setSubNumbers(a, b) {
+            subA = Math.max(2, a);
+            subB = Math.min(Math.max(1, b), subA - 1);
+            subHintStrategyIndex = 0;
+            updateSubUI();
+        }
+
+        function onSubSliderChange() {
+            const a = parseInt(document.getElementById('sliderSubA').value, 10) || 2;
+            const b = parseInt(document.getElementById('sliderSubB').value, 10) || 1;
+            setSubNumbers(a, b);
+        }
+
+        function cycleSubHintStrategy() {
+            playSound('click');
+            const strategies = buildSubHintStrategies(subA, subB);
+            subHintStrategyIndex = (subHintStrategyIndex + 1) % strategies.length;
+            renderSubHint();
+        }
+
+        function buildSubHintStrategies(a, b) {
+            const ranked = [];
+            const diff = a - b;
+
+            // 1. Gdy liczby leżą blisko siebie (różnica <= 4) -> policz dopełnienie od mniejszej do większej
+            if (diff <= 4) {
+                ranked.push({
+                    score: 100,
+                    title: `[WSKAZÓWKA] Dopełnianie od ${b} do ${a}:`,
+                    text: `Liczby ${b} i ${a} leżą bardzo blisko siebie. Zamiast odejmować ${b}, policz, ile brakuje od ${b} w górę do ${a}.`
+                });
+            }
+
+            // 2. Gdy odejmujemy 9 lub 19 -> odejmij 10 lub 20 i dodaj 1
+            if (b === 9 || b === 19) {
+                const roundUp = b + 1;
+                ranked.push({
+                    score: 98,
+                    title: `[WSKAZÓWKA] Odejmij ${roundUp} i dodaj 1:`,
+                    text: `Odejmij najpierw pełne ${roundUp}: ${a} - ${roundUp} = ${a - roundUp}. Ponieważ odjęto o 1 za dużo, dodaj 1 do otrzymanego wyniku.`
+                });
+            }
+
+            // 3. Zejście przez pełną dziesiątkę
+            const prevTen = Math.floor(a / 10) * 10;
+            const toTen = a - prevTen;
+            if (prevTen > 0 && toTen > 0 && toTen < b) {
+                const rest = b - toTen;
+                ranked.push({
+                    score: 94,
+                    title: `[WSKAZÓWKA] Zejście przez próg ${prevTen}:`,
+                    text: `Odejmij najpierw ${toTen}, żeby zejść z ${a} do pełnego ${prevTen}, a potem odejmij pozostałe ${rest}: ${prevTen} - ${rest}.`
+                });
+            }
+
+            // 4. Rozbicie dziesiątek i jedności (bez pożyczania)
+            if (a >= 10 && b >= 10 && (a % 10) >= (b % 10)) {
+                const tensA = Math.floor(a / 10) * 10;
+                const onesA = a % 10;
+                const tensB = Math.floor(b / 10) * 10;
+                const onesB = b % 10;
+                ranked.push({
+                    score: 91,
+                    title: `[WSKAZÓWKA] Dziesiątki i jedności osobno:`,
+                    text: `Odejmij osobno dziesiątki (${tensA} - ${tensB} = ${tensA - tensB}) oraz jedności (${onesA} - ${onesB} = ${onesA - onesB}), a potem połącz oba wyniki.`
+                });
+            }
+
+            // 5. Ogólna odwrotność dodawania
+            ranked.push({
+                score: 60,
+                title: `[WSKAZÓWKA] Sprawdź dodawaniem:`,
+                text: `Zadaj sobie pytanie: jaką liczbę trzeba dodać do ${b}, aby otrzymać ${a}?`
+            });
+
+            ranked.sort((x, y) => y.score - x.score);
+            return ranked;
+        }
+
+        function renderSubHint() {
+            const strategies = buildSubHintStrategies(subA, subB);
+            const current = strategies[subHintStrategyIndex % strategies.length];
+            const titleEl = document.getElementById('subHintTitle');
+            const textEl = document.getElementById('subHintText');
+            if (titleEl) titleEl.innerText = current.title;
+            if (textEl) textEl.innerText = current.text;
+        }
+
+        function updateSubUI() {
+            document.getElementById('eqSubA').innerText = subA;
+            document.getElementById('eqSubB').innerText = subB;
+            document.getElementById('displaySubA').innerText = subA;
+            document.getElementById('displaySubB').innerText = subB;
+            document.getElementById('sliderSubA').value = subA;
+            const sSubB = document.getElementById('sliderSubB');
+            sSubB.max = Math.max(1, subA - 1);
+            sSubB.value = subB;
+            document.getElementById('subVerbalText').innerText = `# Mamy ${odmiana(subA, 'element', 'elementy', 'elementów')} i usuwamy ${subB} — ile pozostaje?`;
+            renderSubHint();
+
+            const stage = document.getElementById('subVisualStage');
+            stage.innerHTML = `
+                <div class="bg-[#070908] border border-[#1e3326] rounded p-3 space-y-1.5">
+                    <div class="text-xs font-bold text-emerald-400">STAN_POCZĄTKOWY [${subA}]</div>
+                    <div class="text-sm tracking-widest break-all text-emerald-300">${renderAsciiBlocks(subA, 35)}</div>
+                </div>
+                <div class="bg-[#070908] border border-[#1e3326] rounded p-3 space-y-1.5">
+                    <div class="text-xs font-bold text-amber-300">DO_USUNIĘCIA [${subB}]</div>
+                    <div id="subRemainingInfo" class="font-bold text-sm text-[#7f9486]">[WPISZ WYNIK I SPRAWDŹ]</div>
+                </div>
+            `;
+        }
+
+        function checkSubStudentAnswer() {
+            const val = parseInt(document.getElementById('subStudentInput').value, 10);
+            const fb = document.getElementById('subStudentFeedback');
+            const correct = subA - subB;
+            const rem = document.getElementById('subRemainingInfo');
+            if (isNaN(val)) {
+                fb.className = "text-xs sm:text-sm font-bold text-amber-300";
+                fb.innerText = "[BŁĄD] WPISZ LICZBĘ";
+                return;
+            }
+            if (rem) rem.innerText = `POZOSTAŁO: ${odmiana(correct, 'sztuka', 'sztuki', 'sztuk')}`;
+            if (val === correct) {
+                playSound('win');
+                triggerConfetti();
+                document.getElementById('eqSubResult').innerText = correct;
+                fb.className = "text-xs sm:text-sm font-bold text-emerald-400";
+                fb.innerText = `[DOBRZE] ${subA} - ${subB} = ${correct}`;
+                addHistoryEntry('ODEJMOWANIE', `${subA} - ${subB} = ${correct}`, false);
+            } else {
+                playSound('wrong');
+                fb.className = "text-xs sm:text-sm font-bold text-amber-300";
+                fb.innerText = val < correct ? "[BŁĄD] ZA MAŁO — SPRÓBUJ PONOWNIE" : "[BŁĄD] ZA DUŻO — SPRÓBUJ PONOWNIE";
+            }
+        }
+
+        function toggleSubQuizMode() {
+            playSound('click');
+            isSubQuizMode = !isSubQuizMode;
+            document.getElementById('subManualInputRow')?.classList.toggle('hidden', isSubQuizMode);
+            document.getElementById('subChallengeChoicesRow')?.classList.toggle('hidden', !isSubQuizMode);
+            syncTopButtonsUI();
+            if (isSubQuizMode) generateSubQuizQuestion();
+            else {
+                document.getElementById('eqSubResult').innerText = '?';
+                updateSubUI();
+            }
+        }
+
+        function generateSubQuizQuestion() {
+            const [a, b] = pickSubNumbers();
+            currentSubQuizAnswer = a - b;
+            document.getElementById('eqSubResult').innerText = '?';
+            setSubNumbers(a, b);
+            document.getElementById('subQuizFeedback').innerText = '';
+            const opts = buildDistractors(currentSubQuizAnswer, 5, 0);
+            const container = document.getElementById('subQuizOptions');
+            container.innerHTML = '';
+            Array.from(opts).sort(() => Math.random() - 0.5).forEach(opt => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = "py-2 rounded bg-[#070908] hover:bg-emerald-400 hover:text-black border border-[#2a4735] font-extrabold text-base text-emerald-300 transition";
+                btn.innerText = `[ ${opt} ]`;
+                btn.onclick = () => {
+                    const fb = document.getElementById('subQuizFeedback');
+                    if (opt === currentSubQuizAnswer) {
+                        playSound('win');
+                        triggerConfetti();
+                        document.getElementById('eqSubResult').innerText = opt;
+                        fb.className = "text-xs sm:text-sm font-bold text-emerald-400";
+                        fb.innerText = `[DOBRZE] ${subA} - ${subB} = ${opt}`;
+                        addHistoryEntry('ODEJMOWANIE', `${subA} - ${subB} = ${opt}`, true);
+                        setTimeout(generateSubQuizQuestion, 850);
+                    } else {
+                        playSound('wrong');
+                        fb.className = "text-xs sm:text-sm font-bold text-amber-300";
+                        fb.innerText = "[BŁĄD] NIEPOPRAWNA WARTOŚĆ";
+                    }
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        // --- Mnożenie (dobór najodpowiedniejszej strategii pod konkretne czynniki) ---
+        function onMultSliderChange() {
+            factorA = parseInt(document.getElementById('sliderFactorA').value, 10) || 1;
+            factorB = parseInt(document.getElementById('sliderFactorB').value, 10) || 1;
+            multHintStrategyIndex = 0;
+            updateMultUI();
+        }
+
+        function handleMultStudentKey(e) {
+            if (e.key === 'Enter') checkMultStudentAnswer();
+        }
+
+        function cycleMultHintStrategy() {
+            playSound('click');
+            const strategies = buildMultHintStrategies(factorA, factorB);
+            multHintStrategyIndex = (multHintStrategyIndex + 1) % strategies.length;
+            renderMultHint();
+        }
+
+        function buildMultHintStrategies(a, b) {
+            const ranked = [];
+
+            // 1. Mnożenie przez 10 lub 20 (najprostsza reguła z dopisaniem zera)
+            if (a === 10 || b === 10 || a === 20 || b === 20) {
+                const tenFactor = (a === 10 || a === 20) ? a : b;
+                const other = tenFactor === a ? b : a;
+                ranked.push({
+                    score: 105,
+                    title: `[WSKAZÓWKA] Mnożenie przez ${tenFactor}:`,
+                    text: tenFactor === 10
+                        ? `Aby pomnożyć ${other} przez 10, dopisz jedno zero na końcu liczby ${other}.`
+                        : `Policz najpierw ${other} · 2 = ${other * 2}, a następnie dopisz jedno zero na końcu.`
+                });
+            }
+
+            // 2. Sąsiad 10 lub 20 (9, 11, 19, 21) -> bardzo skuteczny dla np. 11*11, 9*7, 19*4
+            const nearTen = [a, b].find(n => n === 9 || n === 11 || n === 19 || n === 21);
+            if (nearTen !== undefined) {
+                const partner = nearTen === a ? b : a;
+                const roundBase = nearTen % 10 === 9 ? nearTen + 1 : nearTen - 1;
+                const diff = nearTen - roundBase;
+                const baseProd = roundBase * partner;
+                const adjProd = Math.abs(diff) * partner;
+                ranked.push({
+                    score: 100,
+                    title: `[WSKAZÓWKA] Od ${roundBase} · ${partner} z korektą:`,
+                    text: `Policz najpierw ${roundBase} · ${partner} = ${baseProd}. Ponieważ mnożysz przez ${nearTen} zamiast ${roundBase}, ${diff > 0 ? 'dodaj' : 'odejmij'} jeszcze ${adjProd}.`
+                });
+            }
+
+            // 3. Mnożenie przez 5 -> połowa mnożenia przez 10
+            if ((a === 5 || b === 5) && a !== b) {
+                const other = a === 5 ? b : a;
+                ranked.push({
+                    score: 97,
+                    title: `[WSKAZÓWKA] Sztuczka z piątką (połowa z · 10):`,
+                    text: `Piątka to połowa dziesiątki. Policz ${other} · 10 = ${other * 10}, a potem weź połowę z ${other * 10}.`
+                });
+            }
+
+            // 4. Rozbicie liczby dwucyfrowej na dziesiątki i jedności (idealne dla 12..25)
+            const splitTarget = a >= 11 ? a : (b >= 11 ? b : null);
+            if (splitTarget !== null) {
+                const otherFactor = splitTarget === a ? b : a;
+                const tens = Math.floor(splitTarget / 10) * 10;
+                const ones = splitTarget % 10;
+                const part1 = tens * otherFactor;
+                const part2 = ones * otherFactor;
+                ranked.push({
+                    score: 95,
+                    title: `[WSKAZÓWKA] Rozbij ${splitTarget} na ${tens} i ${ones}:`,
+                    text: `Pomnóż osobno: ${tens} · ${otherFactor} = ${part1} oraz ${ones} · ${otherFactor} = ${part2}, a następnie dodaj ${part1} + ${part2}.`
+                });
+            }
+
+            // 5. Podwojenie i połowienie (gdy jeden czynnik jest parzysty >= 4, a drugi nieparzysty lub >= 5)
+            if (b % 2 === 0 && b >= 4 && a !== b) {
+                const halfB = b / 2;
+                const doubleA = a * 2;
+                ranked.push({
+                    score: (a === 5 || a === 15 || a === 25) ? 99 : 88,
+                    title: `[WSKAZÓWKA] Podwój i podziel przez 2:`,
+                    text: `Zamień ${a} · ${b} na wygodniejsze działanie ${doubleA} · ${halfB} (podwajasz ${a}, bierzesz połowę z ${b}).`
+                });
+            } else if (a % 2 === 0 && a >= 4 && a !== b) {
+                const halfA = a / 2;
+                const doubleB = b * 2;
+                ranked.push({
+                    score: (b === 5 || b === 15 || b === 25) ? 99 : 88,
+                    title: `[WSKAZÓWKA] Podziel przez 2 i podwój:`,
+                    text: `Zamień ${a} · ${b} na wygodniejsze działanie ${halfA} · ${doubleB} (bierzesz połowę z ${a}, podwajasz ${b}).`
+                });
+            }
+
+            // 6. Kwadrat liczby lub sąsiad kwadratu (gdy a === b lub |a - b| === 1)
+            if (a === b) {
+                ranked.push({
+                    score: 91,
+                    title: `[WSKAZÓWKA] Kwadrat liczby ${a} (${a} · ${a}):`,
+                    text: `To kwadrat liczby ${a}. Możesz też policzyć sąsiedni iloczyn ${a - 1} · ${a} = ${(a - 1) * a} i dodać jeszcze ${a}.`
+                });
+            } else if (Math.abs(a - b) === 1) {
+                const minSide = Math.min(a, b);
+                ranked.push({
+                    score: 89,
+                    title: `[WSKAZÓWKA] Od kwadratu ${minSide} · ${minSide}:`,
+                    text: `Zacznij od kwadratu ${minSide} · ${minSide} = ${minSide * minSide}, a potem dodaj jeszcze ${odmiana(minSide, 'jedność', 'jedności', 'jedności')} (+${minSide}).`
+                });
+            }
+
+            // 7. Przemienność mnożenia (gdy liczba grup jest większa niż rozmiar grupy)
+            if (a > b) {
+                ranked.push({
+                    score: 80,
+                    title: `[WSKAZÓWKA] Zamień kolejność (${b} · ${a}):`,
+                    text: `${a} · ${b} to tyle samo co ${b} · ${a} — dodaj ${a} do siebie tylko ${odmiana(b, 'raz', 'razy', 'razy')}.`
+                });
+            }
+
+            // 8. Zawsze dostępny krok z sąsiedniego iloczynu
+            const prevB = b - 1;
+            if (prevB >= 1) ranked.push({
+                score: 60,
+                title: `[WSKAZÓWKA] Od poprzedniego iloczynu (${a} · ${prevB}):`,
+                text: `Jeśli znasz wynik ${a} · ${prevB} = ${a * prevB}, wystarczy dodać do niego jeszcze jedną grupę (${a}).`
+            });
+
+            ranked.sort((x, y) => y.score - x.score);
+            return ranked;
+        }
+
+        function renderMultHint() {
+            const strategies = buildMultHintStrategies(factorA, factorB);
+            const current = strategies[multHintStrategyIndex % strategies.length];
+            const titleEl = document.getElementById('multHintTitle');
+            const textEl = document.getElementById('multHintText');
+            if (titleEl) titleEl.innerText = current.title;
+            if (textEl) textEl.innerText = current.text;
+        }
+
+        function updateMultUI() {
+            document.getElementById('eqFactorA').innerText = factorA;
+            document.getElementById('eqFactorB').innerText = factorB;
+            document.getElementById('displayFactorA').innerText = factorA;
+            document.getElementById('displayFactorB').innerText = factorB;
+            document.getElementById('sliderFactorA').value = factorA;
+            document.getElementById('sliderFactorB').value = factorB;
+
+            const terms = Array(Math.min(factorA, 8)).fill(factorB).join(' + ');
+            document.getElementById('eqAdditionText').innerText = factorA > 8
+                ? `# SUMA_WIELOKROTNA: ${terms} + ... (${odmiana(factorA, 'składnik', 'składniki', 'składników')} po ${factorB}) = ?`
+                : `# SUMA_WIELOKROTNA: ${terms} = ?`;
+            renderMultHint();
+
+            const container = document.getElementById('multBasketsContainer');
+            container.innerHTML = '';
+            const visibleBaskets = Math.min(factorA, 15);
+            for (let i = 0; i < visibleBaskets; i++) {
+                const box = document.createElement('div');
+                box.className = "bg-[#070908] border border-[#1e3326] rounded p-2.5 space-y-1 pop-in";
+                box.innerHTML = `
+                    <div class="text-[11px] font-bold text-amber-300">KOSZYK_${String(i + 1).padStart(2, '0')} [${factorB}]</div>
+                    <div class="text-xs tracking-widest break-all text-emerald-300">${renderAsciiBlocks(factorB, 14)}</div>
+                `;
+                container.appendChild(box);
+            }
+            if (factorA > 15) {
+                const more = document.createElement('div');
+                more.className = "bg-[#070908] border border-dashed border-[#2a4735] rounded p-2.5 flex items-center justify-center text-xs font-bold text-[#7f9486]";
+                more.innerText = `[+${odmiana(factorA - 15, 'koszyk', 'koszyki', 'koszyków')}]`;
+                container.appendChild(more);
+            }
+
+            const bigBagCount = document.getElementById('multBigBagCount');
+            const bigBagStatus = document.getElementById('multBigBagStatus');
+            if (bigBagCount) bigBagCount.innerText = '0 szt.';
+            if (bigBagStatus) bigBagStatus.innerText = 'Kliknij [SPRAWDŹ], aby zsumować wszystkie koszyki.';
+        }
+
+        function checkMultStudentAnswer() {
+            const val = parseInt(document.getElementById('multStudentInput').value, 10);
+            const fb = document.getElementById('multStudentFeedback');
+            const correct = factorA * factorB;
+            const bigBagCount = document.getElementById('multBigBagCount');
+            const bigBagStatus = document.getElementById('multBigBagStatus');
+
+            if (isNaN(val)) {
+                fb.className = "text-xs sm:text-sm font-bold text-amber-300";
+                fb.innerText = "[BŁĄD] WPISZ LICZBĘ";
+                return;
+            }
+
+            if (bigBagCount) bigBagCount.innerText = odmiana(correct, 'sztuka', 'sztuki', 'sztuk');
+            if (bigBagStatus) bigBagStatus.innerText = `${odmiana(factorA, 'koszyk', 'koszyki', 'koszyków')} · ${factorB} szt. = ${correct}`;
+
+            if (val === correct) {
+                playSound('win');
+                triggerConfetti();
+                document.getElementById('eqResult').innerText = correct;
+                fb.className = "text-xs sm:text-sm font-bold text-emerald-400";
+                fb.innerText = `[DOBRZE] ${factorA} · ${factorB} = ${correct}`;
+                addHistoryEntry('MNOŻENIE', `${factorA} · ${factorB} = ${correct}`, false);
+            } else {
+                playSound('wrong');
+                fb.className = "text-xs sm:text-sm font-bold text-amber-300";
+                fb.innerText = val < correct ? "[BŁĄD] ZA MAŁO — SPRÓBUJ PONOWNIE" : "[BŁĄD] ZA DUŻO — SPRÓBUJ PONOWNIE";
+            }
+        }
+
+        function toggleMultQuizMode() {
+            playSound('click');
+            isMultQuizMode = !isMultQuizMode;
+            document.getElementById('multManualInputRow')?.classList.toggle('hidden', isMultQuizMode);
+            document.getElementById('multChallengeChoicesRow')?.classList.toggle('hidden', !isMultQuizMode);
+            applyGlobalSectionVisibility();
+            syncTopButtonsUI();
+            if (isMultQuizMode) generateMultQuizQuestion();
+            else {
+                document.getElementById('eqResult').innerText = '?';
+                updateMultUI();
+            }
+        }
+
+        function generateMultQuizQuestion() {
+            [factorA, factorB] = pickMultNumbers();
+            multHintStrategyIndex = 0;
+            currentQuizAnswer = factorA * factorB;
+            document.getElementById('eqResult').innerText = '?';
+            updateMultUI();
+            document.getElementById('multQuizFeedback').innerText = '';
+            // Typowe pomyłki: o jedną grupę za mało / za dużo, plus losowe bliskie wartości
+            const opts = new Set([currentQuizAnswer]);
+            [currentQuizAnswer - factorB, currentQuizAnswer + factorB, currentQuizAnswer - factorA, currentQuizAnswer + factorA]
+                .filter(v => v > 0 && v !== currentQuizAnswer)
+                .sort(() => Math.random() - 0.5)
+                .slice(0, 2)
+                .forEach(v => opts.add(v));
+            buildDistractors(currentQuizAnswer, Math.max(4, factorB), 1).forEach(v => { if (opts.size < 4) opts.add(v); });
+            const container = document.getElementById('multQuizOptions');
+            container.innerHTML = '';
+            Array.from(opts).sort(() => Math.random() - 0.5).forEach(opt => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = "py-2 rounded bg-[#070908] hover:bg-emerald-400 hover:text-black border border-[#2a4735] font-extrabold text-base text-emerald-300 transition";
+                btn.innerText = `[ ${opt} ]`;
+                btn.onclick = () => {
+                    const fb = document.getElementById('multQuizFeedback');
+                    if (opt === currentQuizAnswer) {
+                        playSound('win');
+                        triggerConfetti();
+                        document.getElementById('eqResult').innerText = opt;
+                        fb.className = "text-xs sm:text-sm font-bold text-emerald-400";
+                        fb.innerText = `[DOBRZE] ${factorA} · ${factorB} = ${opt}`;
+                        addHistoryEntry('MNOŻENIE', `${factorA} · ${factorB} = ${opt}`, true);
+                        setTimeout(generateMultQuizQuestion, 850);
+                    } else {
+                        playSound('wrong');
+                        fb.className = "text-xs sm:text-sm font-bold text-amber-300";
+                        fb.innerText = "[BŁĄD] NIEPOPRAWNA WARTOŚĆ";
+                    }
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        // --- Dzielenie ---
+        function onDivSliderChange() {
+            divGroupsCount = parseInt(document.getElementById('sliderDivGroups').value, 10) || 2;
+            divPerGroup = parseInt(document.getElementById('sliderDivPerGroup').value, 10) || 1;
+            updateDivUI();
+        }
+
+        function handleDivStudentKey(e) {
+            if (e.key === 'Enter') checkDivStudentAnswer();
+        }
+
+        function updateDivUI() {
+            const dividend = divGroupsCount * divPerGroup;
+            document.getElementById('eqDividend').innerText = dividend;
+            document.getElementById('eqDivisor').innerText = divGroupsCount;
+            document.getElementById('displayDivGroups').innerText = divGroupsCount;
+            document.getElementById('displayDivPerGroup').innerText = divPerGroup;
+            document.getElementById('sliderDivGroups').value = divGroupsCount;
+            document.getElementById('sliderDivPerGroup').value = divPerGroup;
+
+            document.getElementById('divMultInverseText').innerText = `# ODWROTNOŚĆ_MNOŻENIA: ${divGroupsCount} · ? = ${dividend}`;
+            document.getElementById('divPoolStatus').innerText = `PULA_DO_PODZIAŁU: ${odmiana(dividend, 'sztuka', 'sztuki', 'sztuk')} na ${odmiana(divGroupsCount, 'koszyk', 'koszyki', 'koszyków')}`;
+            document.getElementById('divPoolItems').innerText = renderAsciiBlocks(dividend, 40);
+
+            const hintEl = document.getElementById('divHintText');
+            if (hintEl) {
+                if (divGroupsCount === 2) {
+                    hintEl.innerText = `Dzielenie przez 2 to szukanie połowy liczby ${dividend}. Rozbij ${dividend} na wygodniejsze części (np. dziesiątki i jedności) i weź połowę każdej z nich.`;
+                } else if (divGroupsCount === 5) {
+                    hintEl.innerText = `Sztuczka z piątką: pomnóż ${dividend} przez 2 (${dividend} · 2 = ${dividend * 2}), a potem skreśl zero na końcu. Albo policz, ile piątek mieści się w ${dividend}.`;
+                } else if (divGroupsCount === 10) {
+                    hintEl.innerText = `Dzielenie liczby ${dividend} przez 10 polega na skreśleniu ostatniego zera z liczby ${dividend}.`;
+                } else {
+                    hintEl.innerText = `Pomyśl o mnożeniu w drugą stronę: przez jaką liczbę trzeba pomnożyć ${divGroupsCount}, aby otrzymać dokładnie ${dividend}?`;
+                }
+            }
+
+            const container = document.getElementById('divGroupsContainer');
+            container.innerHTML = '';
+            const visible = Math.min(divGroupsCount, 15);
+            for (let i = 0; i < visible; i++) {
+                const box = document.createElement('div');
+                box.className = "bg-[#070908] border border-[#1e3326] rounded p-2.5 space-y-1";
+                box.innerHTML = `
+                    <div class="text-[11px] font-bold text-emerald-400">KOSZYK_${String(i + 1).padStart(2, '0')}</div>
+                    <div class="text-xs text-[#7f9486]">[ ? szt. ]</div>
+                `;
+                container.appendChild(box);
+            }
+        }
+
+        function checkDivStudentAnswer() {
+            const val = parseInt(document.getElementById('divStudentInput').value, 10);
+            const fb = document.getElementById('divStudentFeedback');
+            const dividend = divGroupsCount * divPerGroup;
+            const correct = divPerGroup;
+
+            if (isNaN(val)) {
+                fb.className = "text-xs sm:text-sm font-bold text-amber-300";
+                fb.innerText = "[BŁĄD] WPISZ LICZBĘ";
+                return;
+            }
+
+            if (val === correct) {
+                playSound('win');
+                triggerConfetti();
+                document.getElementById('eqQuotient').innerText = correct;
+                fb.className = "text-xs sm:text-sm font-bold text-emerald-400";
+                fb.innerText = `[DOBRZE] ${dividend} : ${divGroupsCount} = ${correct}`;
+                addHistoryEntry('DZIELENIE', `${dividend} : ${divGroupsCount} = ${correct}`, false);
+
+                const container = document.getElementById('divGroupsContainer');
+                container.innerHTML = '';
+                const visible = Math.min(divGroupsCount, 15);
+                for (let i = 0; i < visible; i++) {
+                    const box = document.createElement('div');
+                    box.className = "bg-[#070908] border border-emerald-500/40 rounded p-2.5 space-y-1 pop-in";
+                    box.innerHTML = `
+                        <div class="text-[11px] font-bold text-amber-300">KOSZYK_${String(i + 1).padStart(2, '0')} [${correct}]</div>
+                        <div class="text-xs tracking-widest break-all text-emerald-300">${renderAsciiBlocks(correct, 14)}</div>
+                    `;
+                    container.appendChild(box);
+                }
+            } else {
+                playSound('wrong');
+                fb.className = "text-xs sm:text-sm font-bold text-amber-300";
+                fb.innerText = val < correct ? "[BŁĄD] ZA MAŁO — SPRÓBUJ PONOWNIE" : "[BŁĄD] ZA DUŻO — SPRÓBUJ PONOWNIE";
+            }
+        }
+
+        function toggleDivQuizMode() {
+            playSound('click');
+            isDivQuizMode = !isDivQuizMode;
+            document.getElementById('divManualInputRow')?.classList.toggle('hidden', isDivQuizMode);
+            document.getElementById('divChallengeChoicesRow')?.classList.toggle('hidden', !isDivQuizMode);
+            syncTopButtonsUI();
+            if (isDivQuizMode) generateDivQuizQuestion();
+            else {
+                document.getElementById('eqQuotient').innerText = '?';
+                updateDivUI();
+            }
+        }
+
+        function generateDivQuizQuestion() {
+            [divGroupsCount, divPerGroup] = pickDivNumbers();
+            const dividend = divGroupsCount * divPerGroup;
+            currentDivQuizAnswer = divPerGroup;
+            document.getElementById('eqQuotient').innerText = '?';
+            updateDivUI();
+            document.getElementById('divQuizFeedback').innerText = '';
+            const opts = buildDistractors(currentDivQuizAnswer, 5, 1);
+            const container = document.getElementById('divQuizOptions');
+            container.innerHTML = '';
+            Array.from(opts).sort(() => Math.random() - 0.5).forEach(opt => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = "py-2 rounded bg-[#070908] hover:bg-emerald-400 hover:text-black border border-[#2a4735] font-extrabold text-base text-emerald-300 transition";
+                btn.innerText = `[ ${opt} ]`;
+                btn.onclick = () => {
+                    const fb = document.getElementById('divQuizFeedback');
+                    if (opt === currentDivQuizAnswer) {
+                        playSound('win');
+                        triggerConfetti();
+                        document.getElementById('eqQuotient').innerText = opt;
+                        fb.className = "text-xs sm:text-sm font-bold text-emerald-400";
+                        fb.innerText = `[DOBRZE] ${dividend} : ${divGroupsCount} = ${opt}`;
+                        addHistoryEntry('DZIELENIE', `${dividend} : ${divGroupsCount} = ${opt}`, true);
+                        setTimeout(generateDivQuizQuestion, 850);
+                    } else {
+                        playSound('wrong');
+                        fb.className = "text-xs sm:text-sm font-bold text-amber-300";
+                        fb.innerText = "[BŁĄD] NIEPOPRAWNA WARTOŚĆ";
+                    }
+                };
+                container.appendChild(btn);
+            });
+        }
+
+        // --- Kolejność działań (wieloetapowe upraszczanie + pełne wyzwanie) ---
+        function buildRandomOrderExpression() {
+            const templatesLvl1 = [
+                () => {
+                    const a = randInt(3, 15), b = randInt(2, 6), c = randInt(2, 6), d = randInt(1, 9);
+                    return [a, '+', b, '*', c, '-', d];
+                },
+                () => {
+                    const b = randInt(2, 6), c = randInt(2, 6), a = randInt(15, 35), d = randInt(2, 10);
+                    return [a, '-', b, '*', c, '+', d];
+                },
+                () => {
+                    const b = randInt(2, 7), q = randInt(2, 8), a = randInt(2, 12), d = randInt(1, 8);
+                    return [a, '+', b * q, '/', b, '+', d];
+                },
+                () => {
+                    const a = randInt(2, 6), b = randInt(2, 6), c = randInt(2, 5), d = randInt(2, 5);
+                    return [a, '*', b, '+', c, '*', d];
+                }
+            ];
+
+            const templatesLvl2 = [
+                () => {
+                    const a = randInt(2, 9), b = randInt(2, 9), c = randInt(2, 6), d = randInt(1, 12);
+                    return ['(', a, '+', b, ')', '*', c, '-', d];
+                },
+                () => {
+                    const a = randInt(12, 24), b = randInt(2, 8), c = randInt(2, 6), d = randInt(2, 10);
+                    return [d, '+', '(', a, '-', b, ')', '*', c];
+                },
+                () => {
+                    const c = randInt(2, 6), q = randInt(3, 9), b = randInt(2, 8), a = c * q - b, d = randInt(2, 10);
+                    return ['(', a, '+', b, ')', '/', c, '+', d];
+                },
+                () => {
+                    const a = randInt(2, 7), b = randInt(2, 7), c = randInt(2, 6), d = randInt(2, 6);
+                    return [a, '*', '(', b, '+', c, ')', '-', d];
+                },
+                () => {
+                    const a = randInt(2, 6), b = randInt(2, 6), c = randInt(2, 6), d = randInt(2, 6);
+                    return ['(', a, '+', b, ')', '*', '(', c, '+', d, ')'];
+                }
+            ];
+
+            const templatesLvl3 = [
+                () => {
+                    const c = randInt(2, 5), q = randInt(2, 7), b = randInt(2, 8), a = c * q + b;
+                    const d = randInt(2, 6), e = randInt(2, 5);
+                    return ['(', a, '-', b, ')', '/', c, '+', d, '*', e];
+                },
+                () => {
+                    const a = randInt(20, 45), b = randInt(2, 5), c = randInt(2, 4), d = randInt(2, 5), e = randInt(2, 9);
+                    return [a, '-', '(', b, '+', c, '*', d, ')', '+', e];
+                },
+                () => {
+                    const b = randInt(2, 6), q = randInt(2, 6), a = randInt(2, 9), d = randInt(2, 5), e = randInt(1, 10);
+                    return ['(', a, '+', b * q, '/', b, ')', '*', d, '-', e];
+                },
+                () => {
+                    const a = randInt(2, 6), b = randInt(2, 5), c = randInt(2, 5), d = randInt(2, 4), e = randInt(2, 8);
+                    return [a, '*', '(', b, '+', c, ')', '-', d, '*', e];
+                }
+            ];
+
+            const pool = difficultyLevel === 1 ? templatesLvl1 : (difficultyLevel === 2 ? templatesLvl2 : templatesLvl3);
+            let tokens = pool[randInt(0, pool.length - 1)]();
+            for (let attempt = 0; attempt < 500; attempt++) {
+                if (isKidFriendlyExpression(tokens) && formatOrderTokens(tokens) !== currentOrderTask.originalExpr) break;
+                tokens = pool[randInt(0, pool.length - 1)]();
+            }
+            return tokens;
+        }
+
+        const OP_DISPLAY = { '*': '·', '/': ':', '+': '+', '-': '-' };
+        function opSymbol(op) { return OP_DISPLAY[op] || op; }
+
+        function formatOrderTokens(tokens) {
+            return tokens.map(t => (typeof t === 'string' ? opSymbol(t) : t)).join(' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')');
+        }
+
+        // Sprawdza, czy każdy krok obliczeń daje liczbę całkowitą >= 0 (dzieci nie znają jeszcze liczb ujemnych)
+        function isKidFriendlyExpression(tokens) {
+            let t = [...tokens];
+            while (t.length > 1) {
+                const ops = findEligibleOrderOperations(t);
+                if (!ops.length) return false;
+                const r = ops[0].result;
+                if (!Number.isInteger(r) || r < 0) return false;
+                t = applyOrderOperation(t, ops[0]);
+            }
+            return true;
+        }
+
+        function evaluateTokensCompletely(tokens) {
+            let t = [...tokens];
+            while (t.length > 1) {
+                const ops = findEligibleOrderOperations(t);
+                if (!ops.length) break;
+                const first = ops[0];
+                t = applyOrderOperation(t, first);
+            }
+            return t[0];
+        }
+
+        function findEligibleOrderOperations(tokens) {
+            // Szukamy najgłębszej pary nawiasów
+            let openIdx = -1;
+            let closeIdx = -1;
+            for (let i = 0; i < tokens.length; i++) {
+                if (tokens[i] === '(') openIdx = i;
+                else if (tokens[i] === ')') {
+                    closeIdx = i;
+                    break;
+                }
+            }
+
+            const rangeStart = openIdx !== -1 ? openIdx + 1 : 0;
+            const rangeEnd = closeIdx !== -1 ? closeIdx - 1 : tokens.length - 1;
+
+            const highOps = [];
+            const lowOps = [];
+            for (let i = rangeStart + 1; i <= rangeEnd - 1; i += 2) {
+                const op = tokens[i];
+                const left = tokens[i - 1];
+                const right = tokens[i + 1];
+                const res = op === '*' ? left * right : op === '/' ? left / right : op === '+' ? left + right : left - right;
+                const entry = {
+                    opIndex: i,
+                    left,
+                    op,
+                    right,
+                    result: res,
+                    label: `${left} ${opSymbol(op)} ${right}`,
+                    inParens: openIdx !== -1
+                };
+                if (op === '*' || op === '/') highOps.push(entry);
+                else lowOps.push(entry);
+            }
+
+            // Zwracamy pierwszą w kolejności od lewej do prawej operację najwyższego priorytetu w danym zakresie
+            if (highOps.length > 0) return [highOps[0]];
+            if (lowOps.length > 0) return [lowOps[0]];
+            return [];
+        }
+
+        function findAllDisplayOperations(tokens) {
+            const allOps = [];
+            for (let i = 1; i < tokens.length - 1; i++) {
+                if (typeof tokens[i - 1] === 'number' && typeof tokens[i + 1] === 'number' && ['+', '-', '*', '/'].includes(tokens[i])) {
+                    const left = tokens[i - 1];
+                    const op = tokens[i];
+                    const right = tokens[i + 1];
+                    const res = op === '*' ? left * right : op === '/' ? left / right : op === '+' ? left + right : left - right;
+                    allOps.push({
+                        opIndex: i,
+                        left,
+                        op,
+                        right,
+                        result: res,
+                        label: `${left} ${opSymbol(op)} ${right}`
+                    });
+                }
+            }
+            return allOps;
+        }
+
+        function applyOrderOperation(tokens, chosenOp) {
+            const next = [...tokens];
+            next.splice(chosenOp.opIndex - 1, 3, chosenOp.result);
+            // Jeśli wokół pojedynczej liczby zostały nawiasy (np. ( 14 )), usuwamy je
+            for (let i = 0; i < next.length - 2; i++) {
+                if (next[i] === '(' && typeof next[i + 1] === 'number' && next[i + 2] === ')') {
+                    next.splice(i, 3, next[i + 1]);
+                    break;
+                }
+            }
+            return next;
+        }
+
+        function buildOrderHintForTokens(tokens) {
+            const eligible = findEligibleOrderOperations(tokens);
+            if (!eligible.length) return 'Wszystkie działania zostały już obliczone.';
+            const nextOp = eligible[0];
+            if (nextOp.inParens) {
+                return `Najpierw wykonujemy działanie wewnątrz nawiasów: w nawiasie pierwszeństwo ma operacja ${nextOp.label}.`;
+            }
+            if (nextOp.op === '*' || nextOp.op === '/') {
+                return `Brak nawiasów — mnożenie i dzielenie wykonujemy przed dodawaniem i odejmowaniem (od lewej do prawej), więc zaczynamy od ${nextOp.label}.`;
+            }
+            return `Zostało już tylko dodawanie i odejmowanie — liczymy po kolei od lewej do prawej, czyli najpierw ${nextOp.label}.`;
+        }
+
+        function generateOrderTask() {
+            const tokens = buildRandomOrderExpression();
+            const exprText = formatOrderTokens(tokens);
+            const finalAns = evaluateTokensCompletely(tokens);
+            currentOrderTask = {
+                originalExpr: exprText,
+                answer: finalAns
+            };
+            orderWorkTokens = [...tokens];
+            orderPendingOp = null;
+            orderTrailLines = [];
+
+            document.getElementById('orderFeedback').innerText = '';
+            renderOrderInteractiveStep();
+        }
+
+        function renderOrderInteractiveStep() {
+            const exprEl = document.getElementById('orderExpressionText');
+            const counterEl = document.getElementById('orderStepCounter');
+            const selectBox = document.getElementById('orderSelectOpBox');
+            const computeBox = document.getElementById('orderComputeOpBox');
+            const choicesEl = document.getElementById('orderOpChoices');
+            const trailEl = document.getElementById('orderStepTrail');
+            const hintEl = document.getElementById('orderStepHint');
+
+            const currentExpr = formatOrderTokens(orderWorkTokens);
+            trailEl.innerHTML = orderTrailLines.map(line => `<div>= ${line}</div>`).join('');
+
+            if (orderWorkTokens.length === 1) {
+                exprEl.innerText = `> ${currentOrderTask.originalExpr} = ${orderWorkTokens[0]}`;
+                counterEl.innerText = '[UKOŃCZONO]';
+                selectBox.classList.add('hidden');
+                computeBox.classList.add('hidden');
+                computeBox.classList.remove('flex');
+                hintEl.innerText = 'Świetnie! Wszystkie kroki zostały poprawnie uproszczone aż do wyniku końcowego.';
+                return;
+            }
+
+            exprEl.innerText = `> ${currentExpr} = ?`;
+            counterEl.innerText = `KROK ${orderTrailLines.length + 1}`;
+            hintEl.innerText = buildOrderHintForTokens(orderWorkTokens);
+
+            if (!orderPendingOp) {
+                selectBox.classList.remove('hidden');
+                computeBox.classList.add('hidden');
+                computeBox.classList.remove('flex');
+
+                const displayOps = findAllDisplayOperations(orderWorkTokens);
+                const validOps = findEligibleOrderOperations(orderWorkTokens);
+                const validIndex = validOps.length ? validOps[0].opIndex : -1;
+
+                choicesEl.innerHTML = '';
+                displayOps.forEach(opObj => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = "py-1.5 px-3 rounded bg-[#070908] hover:bg-emerald-400 hover:text-black border border-[#2a4735] font-extrabold text-xs sm:text-sm text-emerald-300 transition";
+                    btn.innerText = `[ ${opObj.label} ]`;
+                    btn.onclick = () => {
+                        const fb = document.getElementById('orderFeedback');
+                        if (opObj.opIndex === validIndex) {
+                            playSound('click');
+                            orderPendingOp = opObj;
+                            fb.className = "text-xs sm:text-sm font-bold text-emerald-400";
+                            fb.innerText = `[OK] DOBRY WYBÓR — TERAZ OBLICZ ${opObj.label}`;
+                            renderOrderInteractiveStep();
+                            setTimeout(() => document.getElementById('orderSubStepInput')?.focus(), 40);
+                        } else {
+                            playSound('wrong');
+                            fb.className = "text-xs sm:text-sm font-bold text-amber-300";
+                            fb.innerText = "[BŁĄD] TO DZIAŁANIE NIE MA TERAZ PIERWSZEŃSTWA";
+                        }
+                    };
+                    choicesEl.appendChild(btn);
+                });
+            } else {
+                selectBox.classList.add('hidden');
+                computeBox.classList.remove('hidden');
+                computeBox.classList.add('flex');
+                document.getElementById('orderSelectedSubExpr').innerText = orderPendingOp.label;
+                document.getElementById('orderSubStepInput').value = '';
+            }
+        }
+
+        function submitOrderSubStep() {
+            if (!orderPendingOp) return;
+            const inputEl = document.getElementById('orderSubStepInput');
+            const val = parseInt(inputEl.value, 10);
+            const fb = document.getElementById('orderFeedback');
+
+            if (isNaN(val)) {
+                fb.className = "text-xs sm:text-sm font-bold text-amber-300";
+                fb.innerText = "[BŁĄD] WPISZ WYNIK FRAGMENTU";
+                return;
+            }
+
+            if (val === orderPendingOp.result) {
+                playSound('win');
+                const prevExpr = formatOrderTokens(orderWorkTokens);
+                orderWorkTokens = applyOrderOperation(orderWorkTokens, orderPendingOp);
+                const nextExpr = formatOrderTokens(orderWorkTokens);
+                orderTrailLines.push(`${prevExpr}  -->  ${nextExpr}`);
+                orderPendingOp = null;
+
+                if (orderWorkTokens.length === 1) {
+                    triggerConfetti();
+                    fb.className = "text-xs sm:text-sm font-bold text-emerald-400";
+                    fb.innerText = `[DOBRZE] CAŁE WYRAŻENIE OBLICZONE: ${currentOrderTask.originalExpr} = ${orderWorkTokens[0]}`;
+                    addHistoryEntry('KOLEJNOŚĆ', `${currentOrderTask.originalExpr} = ${orderWorkTokens[0]}`, false);
+                } else {
+                    fb.className = "text-xs sm:text-sm font-bold text-emerald-400";
+                    fb.innerText = "[DOBRZE] KROK WYKONANY — WYBIERZ KOLEJNE DZIAŁANIE";
+                }
+                renderOrderInteractiveStep();
+            } else {
+                playSound('wrong');
+                fb.className = "text-xs sm:text-sm font-bold text-amber-300";
+                fb.innerText = `[BŁĄD] NIEPOPRAWNY WYNIK DLA ${orderPendingOp.label}`;
+            }
+        }
+
+        function toggleOrderQuizMode() {
+            playSound('click');
+            isOrderQuizMode = !isOrderQuizMode;
+            document.getElementById('orderInteractiveWorkspace')?.classList.toggle('hidden', isOrderQuizMode);
+            document.getElementById('orderChallengeChoicesRow')?.classList.toggle('hidden', !isOrderQuizMode);
+            syncTopButtonsUI();
+            if (isOrderQuizMode) {
+                generateOrderQuizQuestion();
+            } else {
+                generateOrderTask();
+            }
+        }
+
+        function generateOrderQuizQuestion() {
+            const tokens = buildRandomOrderExpression();
+            const exprText = formatOrderTokens(tokens);
+            const finalAns = evaluateTokensCompletely(tokens);
+            currentOrderTask = {
+                originalExpr: exprText,
+                answer: finalAns
+            };
+
+            document.getElementById('orderExpressionText').innerText = `> ${exprText} = ?`;
+            document.getElementById('orderStepCounter').innerText = '[WYZWANIE]';
+            document.getElementById('orderStepHint').innerText = buildOrderHintForTokens(tokens);
+            document.getElementById('orderQuizFeedback').innerText = '';
+            const inputEl = document.getElementById('orderChallengeInput');
+            if (inputEl) inputEl.value = '';
+
+            const opts = buildDistractors(finalAns, 9, 0);
+
+            const container = document.getElementById('orderQuizOptions');
+            container.innerHTML = '';
+            Array.from(opts).sort(() => Math.random() - 0.5).forEach(opt => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = "py-2 px-3 rounded bg-[#070908] hover:bg-emerald-400 hover:text-black border border-[#2a4735] font-extrabold text-sm sm:text-base text-emerald-300 transition";
+                btn.innerText = `[ ${opt} ]`;
+                btn.onclick = () => resolveOrderChallengeAnswer(opt);
+                container.appendChild(btn);
+            });
+        }
+
+        function checkOrderChallengeAnswer() {
+            const val = parseInt(document.getElementById('orderChallengeInput').value, 10);
+            const fb = document.getElementById('orderQuizFeedback');
+            if (isNaN(val)) {
+                fb.className = "text-xs sm:text-sm font-bold text-amber-300";
+                fb.innerText = "[BŁĄD] WPISZ LICZBĘ";
+                return;
+            }
+            resolveOrderChallengeAnswer(val);
+        }
+
+        function resolveOrderChallengeAnswer(chosen) {
+            const fb = document.getElementById('orderQuizFeedback');
+            if (chosen === currentOrderTask.answer) {
+                playSound('win');
+                triggerConfetti();
+                document.getElementById('orderExpressionText').innerText = `> ${currentOrderTask.originalExpr} = ${chosen}`;
+                fb.className = "text-xs sm:text-sm font-bold text-emerald-400";
+                fb.innerText = `[DOBRZE] ${currentOrderTask.originalExpr} = ${chosen}`;
+                addHistoryEntry('KOLEJNOŚĆ', `${currentOrderTask.originalExpr} = ${chosen}`, true);
+                setTimeout(generateOrderQuizQuestion, 900);
+            } else {
+                playSound('wrong');
+                fb.className = "text-xs sm:text-sm font-bold text-amber-300";
+                fb.innerText = "[BŁĄD] NIEPOPRAWNY WYNIK KOŃCOWY";
+            }
+        }
+
+        function updateAllTabs() {
+            updateAddUI();
+            updateSubUI();
+            updateMultUI();
+            updateDivUI();
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            [1, 2, 3].forEach(n => {
+                const btn = document.getElementById('lvlBtn' + n);
+                if (!btn) return;
+                btn.className = n === difficultyLevel
+                    ? "px-2 py-0.5 rounded bg-emerald-400 text-black text-xs font-extrabold transition"
+                    : "px-2 py-0.5 rounded bg-[#101712] hover:text-emerald-300 text-[#7f9486] text-xs font-bold transition";
+            });
+            applyGlobalSectionVisibility();
+            syncTopButtonsUI();
+            updateAllTabs();
+            updateProfileBadge();
+        });
+    </script>
+</body>
+</html>

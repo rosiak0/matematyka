@@ -1,0 +1,141 @@
+/* Motywy wyglądu. Domyślny („Słoneczny”) jest w app.css; tutaj tylko nadpisania. */
+
+/* 🚀 Kosmos: ciemne niebo z gwiazdami, jasne karty unoszące się w przestrzeni */
+[data-theme="kosmos"] {
+    --bg: #141A3A;
+    --bg-image:
+        radial-gradient(1.5px 1.5px at 20px 30px, #fff 50%, transparent 51%),
+        radial-gradient(1px 1px at 90px 120px, #C7D2FE 50%, transparent 51%),
+        radial-gradient(2px 2px at 160px 60px, #FDE68A 50%, transparent 51%),
+        radial-gradient(1px 1px at 230px 170px, #fff 50%, transparent 51%),
+        radial-gradient(1.5px 1.5px at 60px 200px, #A5B4FC 50%, transparent 51%),
+        radial-gradient(ellipse at 80% -10%, #3B2A7A 0%, transparent 55%),
+        radial-gradient(ellipse at 0% 110%, #12406B 0%, transparent 50%);
+    --on-bg: #EEF2FF;
+    --on-muted: #A5B4FC;
+    --btn-bg: #E0E7FF;
+    --card: #F5F3FF;
+    --ink: #1E1B4B;
+    --muted: #6366F1;
+    --line: #3F4A7A;
+    --purple: #7C3AED;
+    --purple-soft: #E0E7FF;
+    --tint: #FEF9C3;
+    --soft: #E0E7FF;
+    --soft-2: #E8EAF8;
+    --key: #A5B4FC;
+    --slot-line: #A5B4FC;
+    --slot-bg: #EEF2FF;
+    --shadow: 0 0 0 1px rgba(165, 180, 252, .25), 0 8px 30px rgba(0, 0, 0, .35);
+}
+[data-theme="kosmos"] body { background-size: 260px 240px, 260px 240px, 260px 240px, 260px 240px, 260px 240px, 100% 100%, 100% 100%; }
+[data-theme="kosmos"] .feedback.try { color: #FBBF24; }
+[data-theme="kosmos"] .feedback.good { color: #4ADE80; }
+[data-theme="kosmos"] .progress span.now { background: #FDE68A; box-shadow: 0 0 12px #FDE68A; }
+
+/* 🌊 Ocean: morskie błękity, bąbelki, turkusowy akcent */
+[data-theme="ocean"] {
+    --bg: #E0F4FF;
+    --bg-image:
+        radial-gradient(circle at 12% 18%, rgba(255,255,255,.9) 0 10px, transparent 11px),
+        radial-gradient(circle at 18% 26%, rgba(255,255,255,.7) 0 5px, transparent 6px),
+        radial-gradient(circle at 88% 40%, rgba(255,255,255,.8) 0 14px, transparent 15px),
+        radial-gradient(circle at 82% 50%, rgba(255,255,255,.6) 0 6px, transparent 7px),
+        linear-gradient(180deg, #E0F4FF 0%, #B9E6FB 100%);
+    --ink: #0B3B52;
+    --muted: #4A7A90;
+    --line: #BFE3F2;
+    --purple: #0E7490;
+    --purple-dark: #155E75;
+    --purple-soft: #CFFAFE;
+    --tint: #FEF3C7;
+    --soft: #E6F6FB;
+    --soft-2: #DDF1F8;
+    --key: #A5D8EA;
+    --slot-line: #67C3DE;
+    --slot-bg: #F0FBFF;
+    --hl: #A7F3D0;
+    --radius: 28px;
+    --shadow: 0 6px 0 rgba(14, 116, 144, .12), 0 12px 30px rgba(14, 116, 144, .12);
+}
+
+/* 💥 Komiks: grube kontury, twarde cienie, płaskie mocne kolory */
+[data-theme="komiks"] {
+    --bg: #FFE94D;
+    --bg-image: radial-gradient(rgba(0,0,0,.13) 1.6px, transparent 1.8px);
+    --ink: #111;
+    --muted: #444;
+    --line: #111;
+    --purple: #E4003A;
+    --purple-dark: #111;
+    --purple-soft: #FFF3F6;
+    --tint: #7FDBFF;
+    --soft: #F2F2F2;
+    --soft-2: #E6E6E6;
+    --key: #111;
+    --slot-line: #111;
+    --slot-bg: #fff;
+    --hl: #FFE94D;
+    --radius: 12px;
+    --border: 3px solid #111;
+    --shadow: 5px 5px 0 #111;
+}
+[data-theme="komiks"] body { background-size: 14px 14px; }
+[data-theme="komiks"] h1, [data-theme="komiks"] h2 { text-transform: uppercase; letter-spacing: .03em; font-style: italic; }
+[data-theme="komiks"] .hint { border: 3px solid #111; box-shadow: 4px 4px 0 #111; }
+[data-theme="komiks"] .pad button, [data-theme="komiks"] .choice { box-shadow: 4px 4px 0 #111; }
+[data-theme="komiks"] .pad button:active, [data-theme="komiks"] .choice:active { transform: translate(3px, 3px); box-shadow: 1px 1px 0 #111; }
+[data-theme="komiks"] .pad .ok-key { background: #00B050; border: 3px solid #111; }
+[data-theme="komiks"] .pad .del-key { background: #FF8FB1; }
+[data-theme="komiks"] .big-btn { border: 3px solid #111; box-shadow: 4px 4px 0 #111; }
+[data-theme="komiks"] .pill, [data-theme="komiks"] .back-btn, [data-theme="komiks"] .tips-btn, [data-theme="komiks"] .speak { border: 2px solid #111; }
+[data-theme="komiks"] .slot { border-style: solid; }
+[data-theme="komiks"] .sticker { border-color: #111; }
+[data-theme="komiks"] .feedback { text-transform: uppercase; font-style: italic; -webkit-text-stroke: .5px #111; }
+[data-theme="komiks"] .feedback.good { color: #00B050; }
+[data-theme="komiks"] .feedback.try { color: #E4003A; }
+
+/* 🍭 Cukierkowy: pastelowy róż i lawenda */
+[data-theme="cukierek"] {
+    --bg: #FFEAF4;
+    --bg-image: linear-gradient(135deg, #FFEAF4 0%, #F3E8FF 55%, #E0F2FE 100%);
+    --ink: #4A2545;
+    --muted: #94658C;
+    --line: #F5CFE3;
+    --purple: #DB2777;
+    --purple-dark: #9D174D;
+    --purple-soft: #FCE7F3;
+    --tint: #FDF2F8;
+    --soft: #FBEFF5;
+    --soft-2: #F8E6F0;
+    --key: #F5C2DA;
+    --slot-line: #F0A6C8;
+    --slot-bg: #FFF7FB;
+    --hl: #FBCFE8;
+    --radius: 30px;
+    --shadow: 0 5px 0 rgba(219, 39, 119, .10), 0 12px 30px rgba(168, 85, 247, .12);
+}
+
+/* 🌲 Las: zielenie, drewno, spokojny papier */
+[data-theme="las"] {
+    --bg: #EEF5E6;
+    --bg-image:
+        radial-gradient(ellipse at 10% 100%, #D4E8C2 0 30%, transparent 31%),
+        radial-gradient(ellipse at 90% 100%, #CFE3BC 0 25%, transparent 26%);
+    --card: #FFFDF6;
+    --ink: #2D3B22;
+    --muted: #6B7C5B;
+    --line: #D9E5C9;
+    --purple: #15803D;
+    --purple-dark: #14532D;
+    --purple-soft: #E3F1D6;
+    --tint: #FBEBC8;
+    --soft: #F1EEDF;
+    --soft-2: #EAE6D3;
+    --key: #D8CDAE;
+    --slot-line: #B9A779;
+    --slot-bg: #FFFCF0;
+    --hl: #FDE68A;
+    --shadow: 0 5px 0 rgba(77, 60, 30, .10), 0 10px 26px rgba(45, 59, 34, .08);
+}
+[data-theme="las"] .pad .ok-key { background: #B45309; box-shadow: 0 5px 0 #78350F; }
