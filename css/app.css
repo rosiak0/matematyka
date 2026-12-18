@@ -177,6 +177,7 @@ h3 { font-size: 20px; font-weight: 900; margin: 0 0 8px; }
 .st-learning { background: #FDE68A; }
 .st-mastered { background: #86EFAC; }
 .st-weak { background: #FDA4AF; }
+.st-slow { background: #FDBA74; }
 
 .map-card { overflow-x: auto; }
 .heat { border-collapse: separate; border-spacing: 4px; margin: 0 auto; font-size: 15px; }

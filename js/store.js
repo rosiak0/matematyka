@@ -72,6 +72,13 @@
         try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) { state = null; }
         if (!state || !Array.isArray(state.profiles)) state = defaults();
     }
+    const MAX_MS = 60000;   // dłużej niż minuta: dziecko pewnie odeszło, nie liczymy czasu
+    const isWeak = f => f.bad * 2 > f.ok;
+    // Trudne: 2 z 3 ostatnich odpowiedzi były wolne (albo z pomyłką), a co najmniej jedna wolna
+    const isSlow = f => {
+        const last = f.last || [];
+        return last.includes('slow') && last.filter(r => r !== 'ok').length >= 2;
+    };
     const listeners = [];
     function write() {
         try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* tryb prywatny itp. */ }
@@ -178,29 +185,49 @@
             };
         },
 
-        recordFact(bucket, key, firstTry) {
+        // ms: czas odpowiedzi (tylko w grach z ukrytym stoperem). Zapamiętujemy 3 ostatnie wyniki:
+        // 'ok' (szybko), 'slow' (dobrze, ale wyraźnie wolniej niż zwykle), 'bad' (z pomyłką).
+        recordFact(bucket, key, firstTry, ms = null) {
             const p = Store.getActive();
             if (!p) return;
             p.facts = p.facts || {};
             const b = p.facts[bucket] = p.facts[bucket] || {};
             const f = b[key] = b[key] || { ok: 0, bad: 0 };
             if (firstTry) f.ok++; else f.bad++;
+            let res = firstTry ? 'ok' : 'bad';
+            if (firstTry && ms !== null && ms > 0 && ms < MAX_MS) {
+                if (ms > Store.slowLimit(bucket)) res = 'slow';
+                f.t = [...(f.t || []), Math.round(ms)].slice(-3);
+            }
+            f.last = [...(f.last || []), res].slice(-3);
             save();
         },
         getFacts(bucket) {
             const p = Store.getActive();
             return (p && p.facts && p.facts[bucket]) || {};
         },
-        // Zadania, które sprawiają trudność (więcej błędów niż poprawnych odpowiedzi za pierwszym razem, z zapasem)
+        // Próg „wolno”: 2 × typowy (mediana) czas dziecka w tym dziale, ale nie mniej niż 6 s.
+        // Dzięki temu dziecko, które wolniej pisze na tablecie, nie ma wszystkiego oznaczonego jako trudne.
+        slowLimit(bucket) {
+            const times = Object.values(Store.getFacts(bucket)).flatMap(f => f.t || []).sort((a, b) => a - b);
+            if (times.length < 8) return 9000;
+            return Math.max(6000, 2 * times[Math.floor(times.length / 2)]);
+        },
+        avgTime(bucket, key) {
+            const t = (Store.getFacts(bucket)[key] || {}).t || [];
+            return t.length ? t.reduce((a, b) => a + b, 0) / t.length : null;
+        },
+        // Zadania do częstszego powtarzania: z pomyłkami albo trudne (wolne)
         weakFacts(bucket) {
             const facts = Store.getFacts(bucket);
-            return Object.keys(facts).filter(k => facts[k].bad * 2 > facts[k].ok);
+            return Object.keys(facts).filter(k => isWeak(facts[k]) || isSlow(facts[k]));
         },
-        // Stan jednego zadania: 'new' | 'weak' | 'learning' | 'mastered'
+        // Stan jednego zadania: 'new' | 'weak' | 'slow' | 'learning' | 'mastered'
         factStatus(bucket, key) {
             const f = Store.getFacts(bucket)[key];
             if (!f) return 'new';
-            if (f.bad * 2 > f.ok) return 'weak';
+            if (isWeak(f)) return 'weak';
+            if (isSlow(f)) return 'slow';
             if (f.ok >= 2) return 'mastered';
             return 'learning';
         },

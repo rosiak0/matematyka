@@ -66,6 +66,13 @@
         nextTask();
     }
 
+    // Czas, gdy karta jest ukryta (inna aplikacja, zgaszony ekran), nie liczy się do stopera
+    let hiddenAt = null;
+    document.addEventListener('visibilitychange', () => {
+        if (document.hidden) hiddenAt = performance.now();
+        else if (hiddenAt !== null) { if (S) S.hiddenMs = (S.hiddenMs || 0) + performance.now() - hiddenAt; hiddenAt = null; }
+    });
+
     function stop() {
         clearTimeout(timer);
         document.removeEventListener('keydown', onKey);
@@ -85,6 +92,8 @@
         S.variant = 0;
         S.input = '';
         S.locked = false;
+        S.t0 = performance.now();   // ukryty stoper: ile trwało znalezienie odpowiedzi
+        S.hiddenMs = 0;
         renderTask();
     }
 
@@ -209,7 +218,8 @@
 
             const firstTry = S.mistakes === 0;
             S.results[S.i] = firstTry;
-            Store.recordFact(S.act.bucket, S.task.key, firstTry);
+            const ms = performance.now() - S.t0 - (S.hiddenMs || 0);
+            Store.recordFact(S.act.bucket, S.task.key, firstTry, S.act.timed ? ms : null);
             fb.className = 'feedback good';
             if (firstTry) {
                 S.stars++;

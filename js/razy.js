@@ -141,15 +141,15 @@
 
     for (let n = 1; n <= 10; n++) {
         Game.register({
-            id: `razy-${n}`, title: `Razy ${n}`, emoji: '✖️', desc: TRICKS[n].name, bucket: BUCKET,
+            id: `razy-${n}`, title: `Razy ${n}`, emoji: '✖️', desc: TRICKS[n].name, bucket: BUCKET, timed: true,
             gen: makeGen(range(1, 10).map(k => [n, k]))
         });
     }
     const allPairs = [];
     range(1, 10).forEach(a => range(a, 10).forEach(b => allPairs.push([a, b])));
-    Game.register({ id: 'razy-mix', title: 'Cała tabliczka', emoji: '🎲', desc: 'Wszystko wymieszane', bucket: BUCKET, gen: makeGen(allPairs) });
+    Game.register({ id: 'razy-mix', title: 'Cała tabliczka', emoji: '🎲', desc: 'Wszystko wymieszane', bucket: BUCKET, timed: true, gen: makeGen(allPairs) });
     const hardPairs = allPairs.filter(([a, b]) => a >= 6 && b >= 6 && a <= 9 && b <= 9);
-    Game.register({ id: 'razy-trudne', title: 'Najtrudniejsze', emoji: '🔥', desc: 'Od 6 · 6 do 9 · 9', bucket: BUCKET, gen: makeGen(hardPairs) });
+    Game.register({ id: 'razy-trudne', title: 'Najtrudniejsze', emoji: '🔥', desc: 'Od 6 · 6 do 9 · 9', bucket: BUCKET, timed: true, gen: makeGen(hardPairs) });
 
     // --- Ekrany: przegląd i lekcja ---
     function medalsHTML(id) {
@@ -159,6 +159,12 @@
 
     function masteryBar(n) {
         return `<div class="mastery">${range(1, 10).map(k => `<span class="st-${Store.factStatus(BUCKET, normKey(n, k))}"></span>`).join('')}</div>`;
+    }
+
+    // Dla rodzica: średni czas odpowiedzi po najechaniu / przytrzymaniu na polu mapy
+    function timeTitle(r, c) {
+        const t = Store.avgTime(BUCKET, normKey(r, c));
+        return t ? ` title="${r} · ${c}: średnio ${(t / 1000).toFixed(1).replace('.', ',')} s"` : '';
     }
 
     function renderHub(el) {
@@ -173,7 +179,7 @@
 
         const map = `<table class="heat"><tr><th>·</th>${range(1, 10).map(c => `<th>${c}</th>`).join('')}</tr>` +
             range(1, 10).map(r => `<tr><th>${r}</th>${range(1, 10).map(c =>
-                `<td class="st-${Store.factStatus(BUCKET, normKey(r, c))}">${r * c}</td>`).join('')}</tr>`).join('') + '</table>';
+                `<td class="st-${Store.factStatus(BUCKET, normKey(r, c))}"${timeTitle(r, c)}>${r * c}</td>`).join('')}</tr>`).join('') + '</table>';
 
         el.innerHTML = `
             <div class="topbar"><a class="back-btn" href="#/home">← Menu</a><div class="who">✖️ Tabliczka mnożenia</div></div>
@@ -196,6 +202,7 @@
                     <span><i class="st-new"></i>jeszcze nie było</span>
                     <span><i class="st-learning"></i>uczę się</span>
                     <span><i class="st-mastered"></i>umiem</span>
+                    <span><i class="st-slow"></i>trudne (długo się zastanawia)</span>
                     <span><i class="st-weak"></i>do powtórki</span>
                 </div>
             </div>`;
