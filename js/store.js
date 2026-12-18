@@ -72,7 +72,7 @@
         try { state = JSON.parse(localStorage.getItem(KEY)); } catch (e) { state = null; }
         if (!state || !Array.isArray(state.profiles)) state = defaults();
     }
-    const MAX_MS = 60000;   // dłużej niż minuta: dziecko pewnie odeszło, nie liczymy czasu
+    const MAX_MS = 60000;   // dłużej (min. minuta, w długich zadaniach 2,5 × próg): dziecko pewnie odeszło, nie liczymy czasu
     const isWeak = f => f.bad * 2 > f.ok;
     // Trudne: 2 z 3 ostatnich odpowiedzi były wolne (albo z pomyłką), a co najmniej jedna wolna
     const isSlow = f => {
@@ -187,16 +187,18 @@
 
         // ms: czas odpowiedzi (tylko w grach z ukrytym stoperem). Zapamiętujemy 3 ostatnie wyniki:
         // 'ok' (szybko), 'slow' (dobrze, ale wyraźnie wolniej niż zwykle), 'bad' (z pomyłką).
-        recordFact(bucket, key, firstTry, ms = null) {
+        recordFact(bucket, key, firstTry, ms = null, actId = null, base = 9000, seed = null) {
             const p = Store.getActive();
             if (!p) return;
             p.facts = p.facts || {};
             const b = p.facts[bucket] = p.facts[bucket] || {};
             const f = b[key] = b[key] || { ok: 0, bad: 0 };
+            if (actId) f.act = actId;   // z której gry jest zadanie (do powtórek w „Losowych”)
+            if (seed !== null && seed !== undefined) f.seed = seed;   // ziarno: pozwala odtworzyć to samo zadanie
             if (firstTry) f.ok++; else f.bad++;
             let res = firstTry ? 'ok' : 'bad';
-            if (firstTry && ms !== null && ms > 0 && ms < MAX_MS) {
-                if (ms > Store.slowLimit(bucket)) res = 'slow';
+            if (firstTry && ms !== null && ms > 0 && ms < Math.max(MAX_MS, 2.5 * base)) {
+                if (ms > Store.slowLimit(bucket, actId, base)) res = 'slow';
                 f.t = [...(f.t || []), Math.round(ms)].slice(-3);
             }
             f.last = [...(f.last || []), res].slice(-3);
@@ -208,10 +210,25 @@
         },
         // Próg „wolno”: 2 × typowy (mediana) czas dziecka w tym dziale, ale nie mniej niż 6 s.
         // Dzięki temu dziecko, które wolniej pisze na tablecie, nie ma wszystkiego oznaczonego jako trudne.
-        slowLimit(bucket) {
-            const times = Object.values(Store.getFacts(bucket)).flatMap(f => f.t || []).sort((a, b) => a - b);
-            if (times.length < 8) return 9000;
+        // Próg liczony osobno dla każdej gry (czytanie historyjki trwa dłużej niż 3 + 4).
+        // Na start: base (ustawione dla gry), potem 2 × mediana czasów dziecka w tej grze.
+        slowLimit(bucket, actId = null, base = 9000) {
+            const times = Object.values(Store.getFacts(bucket))
+                .filter(f => !actId || f.act === actId || (!f.act && bucket === 'razy'))
+                .flatMap(f => f.t || []).sort((a, b) => a - b);
+            if (times.length < 8) return base;
             return Math.max(6000, 2 * times[Math.floor(times.length / 2)]);
+        },
+        // Trudne zadania (z pomyłkami albo wolne) z podanych gier: [{ bucket, key, act, slow }]
+        hardFacts(actIds) {
+            const p = Store.getActive();
+            if (!p || !p.facts) return [];
+            const ids = new Set(actIds), out = [];
+            Object.entries(p.facts).forEach(([bucket, facts]) => Object.entries(facts).forEach(([key, f]) => {
+                const act = f.act || (bucket === 'razy' ? 'razy-mix' : null);
+                if (act && ids.has(act) && (isWeak(f) || isSlow(f))) out.push({ bucket, key, act, seed: f.seed, slow: isSlow(f) });
+            }));
+            return out;
         },
         avgTime(bucket, key) {
             const t = (Store.getFacts(bucket)[key] || {}).t || [];

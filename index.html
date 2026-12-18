@@ -13,25 +13,38 @@
 <body>
 
     <!-- WYBÓR GRACZA -->
-    <section id="screen-profiles" class="screen hidden">
+    <section id="screen-profiles" class="screen start hidden">
+        <div class="start-brand">🧮 Matematyka w domu</div>
         <h1>Kto dziś ćwiczy? 👋</h1>
-        <div id="profileList" class="grid profiles"></div>
-        <div class="card parent-bar">
-            <div class="parent-title">Dla rodzica</div>
+        <div id="profileList" class="kids"></div>
+        <div class="start-foot">
+            <button id="parentBtn" class="parent-link">⚙️ Dla rodzica <span id="cloudDot" class="cloud-dot"></span></button>
+        </div>
+    </section>
+
+    <!-- Panel rodzica: gracze, chmura, kopia -->
+    <dialog id="parentDialog" class="parent-dialog">
+        <h2>Dla rodzica</h2>
+        <div class="pd-section">
+            <div class="parent-title">Gracze</div>
+            <div id="parentPlayers" class="pd-players"></div>
+            <button id="addProfileBtn" class="big-btn secondary small">＋ Dodaj gracza</button>
+        </div>
+        <div class="pd-section">
+            <div class="parent-title">Zapis w chmurze</div>
+            <p id="cloudStatus" class="cloud-status"></p>
+            <button id="cloudBtn" class="big-btn secondary small hidden"></button>
+        </div>
+        <div class="pd-section">
+            <div class="parent-title">Kopia postępów w pliku</div>
             <div class="parent-row">
-                <span id="cloudStatus" class="cloud-status"></span>
-                <span class="spacer"></span>
-                <button id="cloudBtn" class="big-btn secondary small hidden"></button>
-            </div>
-            <div class="parent-row">
-                <span class="cloud-status">Kopia postępów w pliku</span>
-                <span class="spacer"></span>
                 <button id="exportBtn" class="big-btn secondary small">💾 Zapisz kopię</button>
                 <button id="importBtn" class="big-btn secondary small">📂 Wczytaj kopię</button>
                 <input id="importFile" type="file" accept=".json,application/json" hidden>
             </div>
         </div>
-    </section>
+        <div class="dialog-actions"><span class="spacer"></span><button id="parentClose" class="big-btn">Gotowe</button></div>
+    </dialog>
 
     <!-- MENU GRACZA -->
     <section id="screen-home" class="screen hidden">

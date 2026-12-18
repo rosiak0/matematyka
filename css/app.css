@@ -434,3 +434,53 @@ h1, h2 { color: var(--on-bg); }
 .cloud-status { font-size: 16px; }
 .big-btn.small { font-size: 16px; padding: 10px 14px; }
 .choices:has(> .choice:nth-child(5)) { grid-template-columns: repeat(3, 1fr); max-width: 520px; }
+
+/* --- Ekran startowy (wybór gracza) --- */
+.start { min-height: 100vh; display: flex; flex-direction: column; justify-content: center; max-width: 1040px; }
+.start-brand { text-align: center; font-weight: 900; font-size: 16px; color: var(--muted); letter-spacing: .03em; }
+.start h1 { margin: 6px 0 28px; }
+.kids { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 20px; }
+.kid { display: flex; flex-direction: column; align-items: center; text-align: center; background: var(--card); color: var(--ink); border: var(--border); border-radius: 28px; box-shadow: var(--shadow); overflow: hidden; padding: 0 0 20px; transition: transform .15s; }
+.kid:hover { transform: translateY(-4px); }
+.kid:active { transform: translateY(1px); }
+.kid-av { align-self: stretch; background: var(--kc, var(--tint)); font-size: 88px; line-height: 1.1; padding: 22px 0 16px; }
+.kid-body { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 16px 16px; }
+.kid-name { font-size: 26px; font-weight: 900; }
+.kid-stats { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
+.kid-stats span { background: var(--soft); border-radius: 999px; padding: 4px 10px; font-size: 17px; font-weight: 900; }
+.kid-pets { font-size: 24px; letter-spacing: 2px; }
+.kid-go { margin-top: auto; background: var(--purple); color: #fff; padding: 10px 24px; border-radius: 16px; font-size: 18px; font-weight: 900; box-shadow: 0 4px 0 var(--purple-dark); }
+.kid.add-first .kid-av { color: var(--muted); }
+.start-foot { text-align: center; margin-top: 30px; }
+.parent-link { color: var(--muted); font-size: 16px; font-weight: 800; padding: 8px 14px; border-radius: 12px; }
+.parent-link:hover { background: var(--soft); }
+.cloud-dot { margin-left: 4px; }
+
+@media (max-width: 600px) {
+    .start { justify-content: flex-start; padding-top: 24px; }
+    .start h1 { margin-bottom: 18px; }
+    .kids { grid-template-columns: 1fr; gap: 12px; }
+    .kid { flex-direction: row; text-align: left; padding: 0; border-radius: 22px; }
+    .kid-av { align-self: stretch; width: 92px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; font-size: 54px; padding: 0; }
+    .kid-body { align-items: flex-start; padding: 14px 4px 14px 14px; gap: 6px; flex: 1; min-width: 0; }
+    .kid-name { font-size: 22px; }
+    .kid-stats { justify-content: flex-start; }
+    .kid-stats span { font-size: 15px; padding: 3px 8px; }
+    .kid-pets { font-size: 20px; }
+    .kid-go { margin: 0 12px 0 0; align-self: center; padding: 10px 12px; font-size: 0; }
+    .kid-go::after { content: '▶'; font-size: 18px; }
+}
+
+/* Panel rodzica */
+.parent-dialog { width: min(560px, 94vw); }
+.pd-section { padding: 14px 0; border-top: 2px solid var(--line); }
+.pd-section:first-of-type { border-top: 0; padding-top: 4px; }
+.pd-section .parent-title { margin-bottom: 8px; }
+.pd-players { display: flex; flex-direction: column; gap: 6px; margin-bottom: 10px; }
+.pd-player { display: flex; align-items: center; gap: 12px; background: var(--soft); border-radius: 14px; padding: 6px 8px 6px 12px; }
+.pd-player .avatar { font-size: 32px; }
+.pd-name { flex: 1; font-size: 18px; font-weight: 900; display: flex; flex-direction: column; }
+.pd-name small { font-size: 14px; color: var(--muted); font-weight: 700; }
+.pd-player .edit-btn { position: static; background: var(--card); }
+.cloud-status { margin: 0 0 10px; }
+.kid-next { font-size: 15px; color: var(--muted); }

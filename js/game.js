@@ -81,9 +81,43 @@
         S = null;
     }
 
+    // Każde zadanie losujemy z „ziarna” (seed). To samo ziarno daje dokładnie to samo zadanie,
+    // więc trudne zadanie można później odtworzyć. Generatory losują tylko przez Math.random.
+    const realRandom = Math.random;
+    function seeded(seed) {
+        let a = seed >>> 0;
+        return function () {
+            a = (a + 0x6D2B79F5) | 0;
+            let t = Math.imul(a ^ (a >>> 15), 1 | a);
+            t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+            return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+    }
+    function genWith(act, seed, prevKey) {
+        const outer = Math.random;
+        Math.random = seeded(seed);
+        try { const t = act.gen(prevKey); t.seed = seed; return t; }
+        finally { Math.random = outer; }
+    }
+    const freshGen = (act, prevKey) => act.mixOf ? act.gen(prevKey) : genWith(act, Math.floor(realRandom() * 4294967296), prevKey);
+    // Odtwarza zadanie o danym kluczu: najpierw z zapisanego ziarna, a gdy się nie da, losując z generatora
+    function regen(act, key, seed) {
+        if (seed !== undefined && seed !== null) { const t = genWith(act, seed); if (t.key === key) return t; }
+        for (let n = 0; n < 400; n++) { const t = freshGen(act); if (t.key === key) return t; }
+        return null;
+    }
+    // Czasem wraca zadanie, które sprawiło trudność w tej grze (pomyłka albo długie zastanawianie się)
+    function maybeHard(act) {
+        if (act.mixOf || Math.random() > 0.25) return null;
+        const hard = Store.hardFacts([act.id]).filter(h => h.key !== S.prevKey);
+        if (!hard.length) return null;
+        const h = Util.pick(hard);
+        return regen(act, h.key, h.seed);
+    }
+
     function nextTask() {
-        let task = S.act.gen(S.prevKey);
-        for (let n = 0; n < 10 && task.key === S.prevKey; n++) task = S.act.gen(S.prevKey);
+        let task = maybeHard(S.act) || freshGen(S.act, S.prevKey);
+        for (let n = 0; n < 10 && task.key === S.prevKey; n++) task = freshGen(S.act, S.prevKey);
         S.task = task;
         S.prevKey = task.key;
         S.step = 0;
@@ -108,6 +142,12 @@
 
     function renderTask() {
         const t = cur();
+        if (S.act.mixOf) {   // „Losowe”: pokaż, z której gry jest zadanie, i jej sztuczki
+            const f = S.task.from;
+            $('gTitle').textContent = `${S.act.emoji} ${f.emoji} ${f.title}`;
+            $('gTipsBtn').classList.toggle('hidden', !f.tips);
+            $('gTips').innerHTML = f.tips || '';
+        }
         $('gPrompt').innerHTML = t.prompt || '';
         $('gPrompt').classList.toggle('hidden', !t.prompt);
 
@@ -219,12 +259,13 @@
             const firstTry = S.mistakes === 0;
             S.results[S.i] = firstTry;
             const ms = performance.now() - S.t0 - (S.hiddenMs || 0);
-            Store.recordFact(S.act.bucket, S.task.key, firstTry, S.act.timed ? ms : null);
+            const src = S.task.from || S.act;        // w „Losowych” zadanie należy do swojej gry
+            Store.recordFact(src.bucket, S.task.key, firstTry, src.timed === false ? null : ms, src.id, src.slowBase || 9000, S.task.seed);
             fb.className = 'feedback good';
             if (firstTry) {
                 S.stars++;
                 S.firstTry++;
-                const r = Store.addStars(1, { actId: S.act.id });
+                const r = Store.addStars(1, { actId: (S.task.from || S.act).id });
                 fb.textContent = `${PRAISE[Math.floor(Math.random() * PRAISE.length)]} +1 ⭐`;
                 if (r.newSticker) {
                     S.newStickers.push(r.newSticker);
@@ -307,9 +348,29 @@
 
     window.Game = {
         register(act) { activities[act.id] = act; },
+        all: () => Object.values(activities),
+        // Gra „Losowe”: zadania z wielu gier; połowa (gdy są) to zadania, które sprawiały trudność
+        registerMix(act, idsFn) {
+            const tag = (t, a) => Object.assign(t, { from: a });
+            activities[act.id] = Object.assign(act, {
+                mixOf: idsFn,
+                gen(prevKey) {
+                    const ids = idsFn().filter(id => activities[id] && !activities[id].mixOf);
+                    const hard = Store.hardFacts(ids).filter(h => h.key !== prevKey);
+                    if (hard.length && Math.random() < 0.5) {
+                        const h = Util.pick(hard), a = activities[h.act];
+                        const t = regen(a, h.key, h.seed);
+                        if (t) return tag(t, a);
+                    }
+                    const a = activities[Util.pick(ids)];
+                    return tag(freshGen(a), a);
+                }
+            });
+        },
         get(id) { return activities[id]; },
         start, stop, speak, burst,
-        _answer: () => S && S.task && cur().answer // dla testów automatycznych
+        _answer: () => S && S.task && cur().answer, // dla testów automatycznych
+        _genWith: genWith
     };
 
     // Wspólne narzędzia dla modułów

@@ -20,21 +20,48 @@
 
     const RAZY = { title: 'Tabliczka mnożenia', emoji: '✖️', desc: 'Lekcje ze sztuczkami i ćwiczenia', href: '#/razy' };
 
+    // „Losowe”: wszystko po trochu z gier danego wieku, częściej to, co było trudne
+    const MIX = {
+        maluch: { id: 'mix-maluch', round: 6 },
+        klasa1: { id: 'mix-klasa1', round: 10 },
+        klasa3: { id: 'mix-klasa3', round: 10 }
+    };
+    const mixTile = g => ({ id: MIX[g].id, title: 'Losowe zadania', emoji: '🎲', desc: 'Wszystko po trochu, częściej to, co było trudne', href: `#/gra/${MIX[g].id}` });
+    function gameIdsFor(group) {
+        const ids = (sectionsFor(group) || []).flatMap(s => s.items).map(i => i.id).filter(id => id && !id.startsWith('mix-'));
+        if (group === 'klasa3') for (let n = 1; n <= 10; n++) ids.push(`razy-${n}`);
+        if (group === 'klasa3') ids.push('razy-mix');
+        return [...new Set(ids)];
+    }
+    Object.entries(MIX).forEach(([g, m]) => Game.registerMix(
+        { id: m.id, title: 'Losowe zadania', emoji: '🎲', bucket: 'mix', round: m.round }, () => gameIdsFor(g)));
+
+    // Ukryty stoper działa we wszystkich grach. Próg „długo się zastanawia” na start (potem dopasowuje się do dziecka):
+    // gry z czytaniem i łamigłówki potrzebują więcej czasu niż szybkie liczenie.
+    const SLOW_BASE = { 'k1-obrazki': 20000, 'k1-pieniadze': 20000, 'k3-tekstowe': 25000, 'k3-kolejnosc': 45000, 'k1-zegar': 15000, 'k3-zegar': 15000 };
+    Game.all().forEach(a => {
+        if (SLOW_BASE[a.id]) a.slowBase = SLOW_BASE[a.id];
+        else if (/^l[13]-/.test(a.id)) a.slowBase = 25000;
+        else if (a.bucket === 'maluch' || /^m-/.test(a.id)) a.slowBase = 15000;
+    });
+
     function sectionsFor(group) {
         if (group === 'klasa1') return [
+            { title: 'Na dziś', items: [mixTile('klasa1')] },
             { title: 'Liczenie do 20', items: Klasa1.list('do20') },
             { title: 'Liczby', items: Klasa1.list('liczby') },
             { title: 'Na co dzień', items: Klasa1.list('codzien') },
             { title: 'Łamigłówki 🧩', items: Logika.list('klasa1') }
         ];
         if (group === 'klasa3') return [
-            { title: 'Nauka', items: [RAZY] },
+            { title: 'Na dziś', items: [mixTile('klasa3'), RAZY] },
             { title: 'Liczenie w pamięci', items: Klasa3.list('pamiec') },
             { title: 'Matematyka na co dzień', items: Klasa3.list('zycie') },
             { title: 'Łamigłówki 🧩', items: Logika.list('klasa3') },
             { title: 'Rozgrzewka: liczenie do 20', items: Klasa1.list('do20') }
         ];
         if (group === 'maluch') return [
+            { title: 'Na dziś', items: [mixTile('maluch')] },
             { title: 'Liczenie', items: Maluch.list('liczenie') },
             { title: 'Bystre oko', items: Maluch.list('oko') },
             { title: 'Łamigłówki 🧩', items: [...Maluch.list('logika'), ...Logika.list('maluch')] }
@@ -49,27 +76,67 @@
     function go(hash) { if (location.hash === hash) route(); else location.hash = hash; }
 
     // --- Wybór gracza ---
+    // Kolor karty: z motywu gracza, a przy domyślnym motywie z palety (każde dziecko ma inny)
+    const KID_COLORS = ['#FDE68A', '#BFDBFE', '#BBF7D0', '#FBCFE8', '#DDD6FE', '#FED7AA'];
+    const THEME_COLORS = { kosmos: '#C7D2FE', ocean: '#A5E3F7', las: '#C9E4B4', cukierek: '#FBCFE8', komiks: '#FFE94D' };
+    function kidColor(p, i) { return THEME_COLORS[p.theme] || KID_COLORS[i % KID_COLORS.length]; }
+
     function renderProfiles() {
-        const cards = Store.getProfiles().map(p => `
-            <div class="card profile-card">
-                <button class="profile-main" data-pick="${p.id}">
-                    <span class="avatar">${p.avatar}</span>
-                    <span class="name">${esc(p.name)}</span>
-                    <span class="meta">${Store.GROUPS[p.group]?.label || ''}</span>
-                    <span class="pill">⭐ ${p.stars}</span>
-                </button>
-                <button class="edit-btn" data-edit="${p.id}" title="Zmień">✏️</button>
-            </div>`).join('');
-        $('profileList').innerHTML = cards + `<button class="card add-card" id="addProfileBtn">＋ Dodaj gracza</button>`;
+        const ps = Store.getProfiles();
+        if (!ps.length) {
+            $('profileList').innerHTML = `<button class="kid add-first" id="addFirstBtn"><span class="kid-av">＋</span><span class="kid-body"><span class="kid-name">Dodaj pierwszego gracza</span></span></button>`;
+            return;
+        }
+        $('profileList').innerHTML = ps.map((p, i) => {
+            const days = Store.currentDayStreak(p);
+            const st = (p.stickers || []);
+            const pets = st.slice(-5).map(r => (Store.ANIMALS[r.n] || {}).e || '').join('');
+            return `
+            <button class="kid" data-pick="${p.id}" style="--kc:${kidColor(p, i)}">
+                <span class="kid-av">${p.avatar}</span>
+                <span class="kid-body">
+                    <span class="kid-name">${esc(p.name)}</span>
+                    <span class="kid-stats">
+                        <span>⭐ ${p.stars}</span>
+                        ${st.length ? `<span>🏅 ${st.length}</span>` : ''}
+                        ${days > 0 ? `<span>🔥 ${days}</span>` : ''}
+                    </span>
+                    ${pets ? `<span class="kid-pets">${pets}</span>`
+                        : `<span class="kid-next">Pierwsza naklejka za ${Store.plural(Store.STICKER_EVERY - (p.stars % Store.STICKER_EVERY), 'gwiazdkę', 'gwiazdki', 'gwiazdek')} 🎁</span>`}
+                </span>
+                <span class="kid-go">Graj ▶</span>
+            </button>`;
+        }).join('');
     }
 
     $('profileList').addEventListener('click', e => {
         const pick = e.target.closest('[data-pick]');
-        const edit = e.target.closest('[data-edit]');
-        if (edit) { openEditor(edit.dataset.edit); return; }
         if (pick) { Store.setActive(pick.dataset.pick); go('#/home'); return; }
-        if (e.target.closest('#addProfileBtn')) { const p = Store.addProfile(); renderProfiles(); openEditor(p.id); }
+        if (e.target.closest('#addFirstBtn')) { const p = Store.addProfile(); renderProfiles(); openEditor(p.id); }
     });
+
+    // --- Panel rodzica ---
+    function renderParentPlayers() {
+        $('parentPlayers').innerHTML = Store.getProfiles().map(p => `
+            <div class="pd-player">
+                <span class="avatar">${p.avatar}</span>
+                <span class="pd-name">${esc(p.name)}<small>${Store.GROUPS[p.group]?.label || ''} · ⭐ ${p.stars}</small></span>
+                <button class="edit-btn" data-edit="${p.id}" title="Zmień">✏️</button>
+            </div>`).join('');
+    }
+    $('parentBtn').addEventListener('click', () => { renderParentPlayers(); $('parentDialog').showModal(); });
+    $('parentClose').addEventListener('click', () => $('parentDialog').close());
+    $('parentPlayers').addEventListener('click', e => {
+        const edit = e.target.closest('[data-edit]');
+        if (edit) openEditor(edit.dataset.edit);
+    });
+    $('addProfileBtn').addEventListener('click', () => { const p = Store.addProfile(); renderProfiles(); renderParentPlayers(); openEditor(p.id); });
+    const onStart = () => { const h = location.hash || '#/'; return h === '#/' || h === '#'; };
+    // Po zmianach gracza: odśwież listy bez zamykania panelu rodzica
+    function refreshStart() {
+        if (onStart()) { renderProfiles(); renderParentPlayers(); applyTheme(null); }
+        else route();
+    }
 
     // --- Edycja gracza ---
     let editId = null, editAvatar = null, editTheme = null;
@@ -109,7 +176,7 @@
         const group = (document.querySelector('input[name="grp"]:checked') || {}).value || 'klasa1';
         Store.updateProfile(editId, { name: name.slice(0, 24), avatar: editAvatar, group, theme: editTheme });
         $('profileDialog').close();
-        route();
+        refreshStart();
     });
     $('editCancel').addEventListener('click', () => $('profileDialog').close());
     $('editDelete').addEventListener('click', () => {
@@ -117,7 +184,7 @@
         if (p && confirm(`Usunąć gracza „${p.name}” razem z gwiazdkami i postępami?`)) {
             Store.deleteProfile(editId);
             $('profileDialog').close();
-            renderProfiles();
+            refreshStart();
         }
     });
 
@@ -205,6 +272,8 @@
         const btn = $('cloudBtn');
         btn.classList.toggle('hidden', !['signed-out', 'synced', 'syncing', 'error'].includes(st));
         btn.textContent = u ? 'Wyloguj' : 'Zaloguj przez Google';
+        $('cloudDot').textContent = { synced: '✅', syncing: '⏳', error: '⚠️', 'signed-out': '☁️' }[st] || '';
+        $('cloudDot').title = CLOUD_TEXT[st];
     });
     $('cloudBtn').addEventListener('click', () => Cloud.user() ? Cloud.signOut() : Cloud.signIn());
     $('exportBtn').addEventListener('click', () => {
@@ -224,7 +293,10 @@
         Store.toast(Store.importJSON(await f.text()) ? 'Wczytano kopię postępów ✅' : 'To nie jest plik z kopią postępów 😕');
     });
     // Dane podmienione (kopia albo chmura): odśwież ekran, ale nie przerywaj trwającej gry
-    document.addEventListener('store-replaced', () => { if (!(location.hash || '').startsWith('#/gra/')) route(); });
+    document.addEventListener('store-replaced', () => {
+        if (onStart()) { renderProfiles(); if ($('parentDialog').open) renderParentPlayers(); }
+        else if (!(location.hash || '').startsWith('#/gra/')) route();
+    });
 
     window.addEventListener('hashchange', route);
     document.addEventListener('DOMContentLoaded', route);
