@@ -265,14 +265,15 @@
         'signed-out': '☁️ Zaloguj się, żeby postępy zapisywały się w chmurze i na każdym urządzeniu.',
         syncing: '☁️ Zapisuję w chmurze…',
         synced: '✅ Postępy zapisane w chmurze',
-        error: '⚠️ Problem z chmurą. Postępy są bezpieczne w tej przeglądarce, spróbuję ponownie.'
+        error: '⚠️ Problem z chmurą. Postępy są bezpieczne w tej przeglądarce, spróbuję ponownie.',
+        denied: '🔒 To konto nie ma dostępu do chmury tej strony. Postępy zapisują się tylko w tej przeglądarce.'
     };
     Cloud.onStatus((st, u) => {
         $('cloudStatus').textContent = CLOUD_TEXT[st] + (u && st !== 'signed-out' ? ` · ${u.email || ''}` : '');
         const btn = $('cloudBtn');
-        btn.classList.toggle('hidden', !['signed-out', 'synced', 'syncing', 'error'].includes(st));
+        btn.classList.toggle('hidden', !['signed-out', 'synced', 'syncing', 'error', 'denied'].includes(st));
         btn.textContent = u ? 'Wyloguj' : 'Zaloguj przez Google';
-        $('cloudDot').textContent = { synced: '✅', syncing: '⏳', error: '⚠️', 'signed-out': '☁️' }[st] || '';
+        $('cloudDot').textContent = { synced: '✅', syncing: '⏳', error: '⚠️', denied: '🔒', 'signed-out': '☁️' }[st] || '';
         $('cloudDot').title = CLOUD_TEXT[st];
     });
     $('cloudBtn').addEventListener('click', () => Cloud.user() ? Cloud.signOut() : Cloud.signIn());

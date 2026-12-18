@@ -14,11 +14,13 @@ Jednorazowa konfiguracja:
 2. **Authentication** → Zacznij → Metoda logowania → **Google** → włącz.
 3. **Authentication** → Ustawienia → **Autoryzowane domeny** → dodaj `<twój-login>.github.io`.
 4. **Firestore Database** → Utwórz bazę (lokalizacja np. `eur3`, tryb produkcyjny).
-   W zakładce **Reguły** wklej zawartość pliku `firestore.rules` i opublikuj.
+   W zakładce **Reguły** wklej zawartość pliku `firestore.rules`, wpisz w niej adres e-mail konta Google rodzica
+   (zamiast `ADRES_RODZICA@gmail.com`) i opublikuj. Adresu nie wpisuj do pliku w repozytorium, bo jest publiczne.
 5. Ustawienia projektu (⚙️) → Twoje aplikacje → ikona `</>` (aplikacja internetowa) → zarejestruj.
    Skopiuj obiekt `firebaseConfig` do pliku `js/firebase-config.js` (zamiast `null`).
 
-Dane konfiguracyjne Firebase nie są tajne. Postępy chronią reguły z `firestore.rules`: każde konto widzi tylko swoje dane.
+Dane konfiguracyjne Firebase nie są tajne. Postępy chronią reguły z `firestore.rules`: do chmury ma dostęp tylko konto rodzica.
+Inne osoby mogą korzystać ze strony, ale ich postępy zapisują się tylko w ich przeglądarce.
 
 ## Przeniesienie postępów
 

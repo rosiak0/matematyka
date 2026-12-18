@@ -1,9 +1,18 @@
 rules_version = '2';
-// Każde zalogowane konto widzi i zapisuje tylko swój dokument z postępami.
+// Baza jest zamknięta dla rodziny: zapisywać i czytać może tylko konto Google z listy,
+// i tylko swój własny dokument z postępami.
+//
+// WZÓR. Prawdziwe reguły (z prawdziwym adresem) są tylko w konsoli Firebase:
+// Firestore Database → Rules. Nie wpisuj tu swojego adresu, bo to repozytorium jest publiczne.
 service cloud.firestore {
   match /databases/{database}/documents {
+    function rodzina() {
+      return request.auth != null
+        && request.auth.token.email_verified == true
+        && request.auth.token.email in ['ADRES_RODZICA@gmail.com'];
+    }
     match /users/{uid} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+      allow read, write: if rodzina() && request.auth.uid == uid;
     }
   }
 }

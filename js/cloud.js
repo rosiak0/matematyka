@@ -10,7 +10,7 @@
     })();
 
     const listeners = [];
-    let status = 'off';                        // off | unsupported | signed-out | syncing | synced | error
+    let status = 'off';                        // off | unsupported | signed-out | syncing | synced | error | denied
     let user = null, docRef = null, unsub = null, pushTimer = null, applying = false;
 
     const readMeta = () => { try { return JSON.parse(localStorage.getItem(META)) || {}; } catch (e) { return {}; } };
@@ -63,7 +63,7 @@
                 t.set(docRef, { data: JSON.stringify(st), updatedAt: st.updatedAt || Date.now(), device: DEVICE });
             });
             setStatus('synced');
-        } catch (e) { console.warn('Chmura: zapis nie udał się', e); setStatus('error'); }
+        } catch (e) { console.warn('Chmura: zapis nie udał się', e); setStatus(e && e.code === 'permission-denied' ? 'denied' : 'error'); }
     }
     const schedulePush = () => { clearTimeout(pushTimer); pushTimer = setTimeout(push, 1500); };
 
@@ -95,7 +95,11 @@
         if (!u) { docRef = null; setStatus('signed-out'); return; }
         setStatus('syncing');
         docRef = firebase.firestore().collection('users').doc(u.uid);
-        unsub = docRef.onSnapshot(onCloud, e => { console.warn('Chmura: odczyt nie udał się', e); setStatus('error'); });
+        unsub = docRef.onSnapshot(onCloud, e => {
+            console.warn('Chmura: odczyt nie udał się', e);
+            // konto spoza rodziny: baza jest zamknięta, nie próbujemy dalej zapisywać
+            if (e && e.code === 'permission-denied') { docRef = null; setStatus('denied'); } else setStatus('error');
+        });
     }
 
     function init() {
