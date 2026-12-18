@@ -296,6 +296,47 @@
         };
     }
 
+    // ---------- Detektyw sum: która liczba to suma (iloczyn) dwóch innych? ----------
+    // Dokładnie jedna liczba w zbiorze da się złożyć z dwóch pozostałych.
+    function hunt(level, op) {
+        const n = level === 1 ? 5 : op === 'x' ? 6 : 7;
+        const max = level === 1 ? 20 : 100;
+        const f = op === 'x' ? (a, b) => a * b : (a, b) => a + b;
+        const solutions = set => set.filter((x, i) => set.some((y, j) => j !== i && set.some((z, k) => k !== i && k > j && f(y, z) === x)));
+        return function () {
+            for (let tries = 0; tries < 500; tries++) {
+                let a, b;
+                if (op === 'x') { a = ri(2, 9); b = ri(2, Math.min(9, Math.floor(max / a))); }
+                else if (level === 1) { a = ri(1, 12); b = ri(1, max - a); }
+                else { a = ri(5, 60); b = ri(5, max - a); }
+                const t = f(a, b);
+                if (a === b || t > max) continue;
+                const set = [a, b, t];
+                while (set.length < n) {
+                    const v = op === 'x' ? ri(2, level === 1 ? 20 : 60) : ri(level === 1 ? 1 : 5, max);
+                    if (!set.includes(v)) set.push(v);
+                }
+                const sol = solutions(set);
+                if (sol.length !== 1 || sol[0] !== t) continue;
+                const shown = shuffle(set);
+                const sign = op === 'x' ? '·' : '+';
+                return {
+                    key: `Q:k:${op}:${[...set].sort((x, y) => x - y).join(',')}`, before: null, answer: t,
+                    prompt: `<div class="center">Która liczba jest <b>${op === 'x' ? 'iloczynem' : 'sumą'}</b> dwóch innych?</div>`,
+                    speak: `Która liczba jest ${op === 'x' ? 'iloczynem' : 'sumą'} dwóch innych liczb? ` + shown.join(', '),
+                    choices: shown.map(v => ({ label: String(v), value: v })),
+                    visual: l => l < 2 ? '' : `<div class="expr">${a} ${sign} ${b} = <mark>${t}</mark></div>`,
+                    hint: l => hintT('Jak szukać', l === 1
+                        ? (op === 'x'
+                            ? 'Iloczyn jest zwykle duży. Sprawdzaj duże liczby: czy dzieli się przez którąś z pozostałych, a wynik też jest na planszy?'
+                            : 'Zacznij od <b>największych</b> liczb: suma jest większa od obu składników. Pomaga też parzystość: dwie nieparzyste dają parzystą.')
+                        : `${a} ${sign} ${b} = <b>${t}</b>`)
+                };
+            }
+            return hunt(level, op)();
+        };
+    }
+
     // ---------- Cienie (maluch) ----------
     const SHAPES = ['🐘', '🦒', '🐇', '🐌', '🦋', '🐢', '🚲', '✈️', '🎸', '☂️', '🦕', '🐓', '🐈', '🦔', '🐳', '🦀'];
     function shadowTask() {
@@ -311,6 +352,8 @@
     }
 
     const TIPS = {
+        hunt: '<h4>Detektyw sum</h4><ol><li>Suma jest większa od każdego składnika, więc zacznij od <b>największych</b> liczb.</li><li>Dla każdej dużej liczby szukaj pary: 17 → 17 − 9 = 8. Czy jest 8?</li><li><b>Parzystość:</b> nieparzysta suma = parzysta + nieparzysta.</li></ol>',
+        huntx: '<h4>Detektyw iloczynów</h4><p>Iloczyn to wynik mnożenia. Weź dużą liczbę i sprawdź, czy dzieli się przez którąś mniejszą: 42 : 6 = 7. Jest 7? Mamy to!</p>',
         seq: '<h4>Ciągi liczb</h4><ol><li>Sprawdź, o ile zmienia się liczba: <b>+? albo −?</b></li><li>Jeśli zmiany są różne, popatrz na nie: może też tworzą wzór (+1, +2, +3…)?</li><li>Liczby szybko rosną? Spróbuj <b>razy 2</b>.</li><li>Nic nie pasuje? Dodaj dwie poprzednie.</li></ol>',
         sym: '<h4>Co dalej?</h4><p>Znajdź kawałek, który się powtarza, albo coś, co się stale zmienia (obrót, liczba, kolor). Gdy zmienia się kilka rzeczy naraz, śledź każdą osobno.</p>',
         grid: '<h4>Sudoku</h4><p>W każdym rzędzie i w każdej kolumnie każdy obrazek jest <b>dokładnie raz</b>. Popatrz na rząd z pustym miejscem: czego w nim brakuje? Sprawdź też kolumnę.</p>',
@@ -329,18 +372,21 @@
         { id: 'l1-symbole', g: 'klasa1', title: 'Co dalej?', emoji: '🔄', desc: 'Obroty i rosnące wzory', tips: TIPS.sym, gen: symTask(1) },
         { id: 'l1-sudoku', g: 'klasa1', title: 'Sudoku obrazkowe', emoji: '🧩', desc: '4 × 4', tips: TIPS.grid, gen: gridTask(1) },
         { id: 'l1-wagi', g: 'klasa1', title: 'Wagi', emoji: '⚖️', desc: 'Ile bananów za jabłko?', tips: TIPS.scale1, gen: scaleTask(1) },
+        { id: 'l1-detektyw', g: 'klasa1', title: 'Detektyw sum', emoji: '🔍', desc: 'Która liczba to suma dwóch innych?', tips: TIPS.hunt, gen: hunt(1, '+') },
         { id: 'l1-piramida', g: 'klasa1', title: 'Piramida liczb', emoji: '🔺', desc: 'Dodawaj i odejmuj', tips: TIPS.pyr, gen: pyramidTask(1) },
         // 3. klasa
         { id: 'l3-ciagi', g: 'klasa3', title: 'Ciągi liczb', emoji: '🔢', desc: '×2, kwadraty, sumy…', tips: TIPS.seq, gen: seqTask(3) },
         { id: 'l3-matryce', g: 'klasa3', title: 'Matryce', emoji: '🧩', desc: 'Dwie reguły naraz', tips: TIPS.matrix, gen: gridTask(3) },
         { id: 'l3-symbole', g: 'klasa3', title: 'Co dalej?', emoji: '🔄', desc: 'Obroty, kolory i kształty', tips: TIPS.sym, gen: symTask(3) },
         { id: 'l3-wagi', g: 'klasa3', title: 'Owocowe równania', emoji: '⚖️', desc: '🍎 + 🍌 = ?', tips: TIPS.scale3, gen: scaleTask(3) },
-        { id: 'l3-piramida', g: 'klasa3', title: 'Piramida liczb', emoji: '🔺', desc: '4 piętra', tips: TIPS.pyr, gen: pyramidTask(3) }
+        { id: 'l3-piramida', g: 'klasa3', title: 'Piramida liczb', emoji: '🔺', desc: '4 piętra', tips: TIPS.pyr, gen: pyramidTask(3) },
+        { id: 'l3-detektyw', g: 'klasa3', title: 'Detektyw sum', emoji: '🔍', desc: 'Suma ukryta wśród 7 liczb', tips: TIPS.hunt, gen: hunt(3, '+') },
+        { id: 'l3-detektyw-x', g: 'klasa3', title: 'Detektyw iloczynów', emoji: '🕵️', desc: 'Kto jest wynikiem mnożenia?', tips: TIPS.huntx, gen: hunt(3, 'x') }
     ];
     LIST.forEach(a => Game.register({ bucket: 'logika', round: 8, ...a }));
 
     window.Logika = {
         list: g => LIST.filter(a => a.g === g).map(a => ({ ...a, href: `#/gra/${a.id}` })),
-        _tasks: { seqTask, symTask, gridTask, scaleTask, pyramidTask, shadowTask }
+        _tasks: { hunt, seqTask, symTask, gridTask, scaleTask, pyramidTask, shadowTask }
     };
 })();

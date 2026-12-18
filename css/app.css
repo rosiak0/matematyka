@@ -432,3 +432,4 @@ h1, h2 { color: var(--on-bg); }
 .parent-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .cloud-status { font-size: 16px; }
 .big-btn.small { font-size: 16px; padding: 10px 14px; }
+.choices:has(> .choice:nth-child(5)) { grid-template-columns: repeat(3, 1fr); max-width: 520px; }

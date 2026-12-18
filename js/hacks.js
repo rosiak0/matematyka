@@ -153,6 +153,9 @@
         { id: 'lg8', t: 'logika', title: 'Piramida od góry', text: 'Brakuje cegły na dole? Odejmij: góra minus sąsiadka.', ex: '15 nad 6 i ? → 15 − 6 = 9' },
         { id: 'lg9', t: 'logika', title: 'Sprawdź na końcu', text: 'Kiedy znajdziesz regułę, sprawdź ją na całym ciągu, nie tylko na dwóch liczbach.', ex: '2, 4, 8: +2? Nie, 4 → 8 to +4. To ×2!' },
 
+        { id: 'lg10', t: 'logika', title: 'Parzyste i nieparzyste', text: 'Parzysta + parzysta = parzysta. Nieparzysta + nieparzysta = parzysta. Tylko parzysta + nieparzysta daje nieparzystą.', ex: '7 + 5 = 12 · 7 + 4 = 11' },
+        { id: 'lg11', t: 'logika', title: 'Suma jest największa', text: 'Szukając sumy dwóch liczb, zacznij od największych, bo suma jest większa od każdego składnika.', ex: '3, 9, 12, 5 → 12 = 3 + 9' },
+
         // --- Ogólne ---
         { id: 'g1', t: 'ogolne', title: 'Najpierw zgadnij', text: 'Zanim policzysz dokładnie, oszacuj wynik w przybliżeniu. Łatwo wtedy wyłapać błąd.', ex: '48 + 31 to około 50 + 30 = 80' },
         { id: 'g2', t: 'ogolne', title: 'Parzyste i nieparzyste', text: 'Parzysta + parzysta = parzysta. Nieparzysta + nieparzysta = też parzysta!', ex: '3 + 5 = 8, 7 + 9 = 16' },
