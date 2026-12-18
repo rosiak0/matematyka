@@ -1,15 +1,11 @@
-// Konfiguracja Firebase do zapisu postępów w chmurze.
-// Wklej tu obiekt z konsoli Firebase: Ustawienia projektu → Twoje aplikacje → Konfiguracja.
+// Konfiguracja Firebase do zapisu postępów w chmurze (projekt matematyka-fc54b).
 // Te dane nie są tajne: dostęp do postępów chronią reguły Firestore (każdy widzi tylko swoje dane).
-// Zostaw null, a strona będzie działać bez chmury (zapis tylko w tej przeglądarce).
-window.FIREBASE_CONFIG = null;
-/* Przykład:
+// Ustaw null, a strona będzie działać bez chmury (zapis tylko w tej przeglądarce).
 window.FIREBASE_CONFIG = {
-    apiKey: "…",
-    authDomain: "twoj-projekt.firebaseapp.com",
-    projectId: "twoj-projekt",
-    storageBucket: "twoj-projekt.appspot.com",
-    messagingSenderId: "…",
-    appId: "…"
+    apiKey: "AIzaSyByZmPP_ux-BbkdXkyCtAeF8xy6h68VHdM",
+    authDomain: "matematyka-fc54b.firebaseapp.com",
+    projectId: "matematyka-fc54b",
+    storageBucket: "matematyka-fc54b.firebasestorage.app",
+    messagingSenderId: "541510945898",
+    appId: "1:541510945898:web:9ae0d6ec29d081d6678e13"
 };
-*/
